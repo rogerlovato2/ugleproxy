@@ -16,6 +16,7 @@ import (
 
 	"ugleproxy/internal/api"
 	"ugleproxy/internal/dados"
+	"ugleproxy/internal/idioma"
 	"ugleproxy/internal/rede"
 )
 
@@ -179,5 +180,24 @@ func estragar(t *testing.T, comando string) {
 	defer banco.Close()
 	if _, err := banco.Exec(comando); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestComandoEmIngles(t *testing.T) {
+	db, ctx := ambiente(t), t.Context()
+	t.Setenv("IDIOMA", "en")
+	var saida bytes.Buffer
+	if err := rodar(ctx, []string{"acesso", "adicionar", "10.0.0.5"}, &saida); err != nil {
+		t.Fatal(err)
+	}
+	if quero := "10.0.0.5 was added to the list. Takes effect within 5 seconds, without restarting the panel.\nWARNING: the list was empty. From now on, only 10.0.0.5 can open the panel."; !strings.HasPrefix(saida.String(), quero) {
+		t.Errorf("veio %s", &saida)
+	}
+	err := rodar(ctx, []string{"acesso", "adicionar", "8.8.8.8"}, &saida)
+	if quero := "that address is public and the panel only opens on a private network: Register the local network or the VPN’s."; err == nil || idioma.Traduzir(err.Error()) != quero {
+		t.Errorf("veio %v", err)
+	}
+	if redes, err := db.Redes(ctx); err != nil || len(redes.Itens) != 1 {
+		t.Errorf("a lista ficou com %v, %v", redes.Itens, err)
 	}
 }

@@ -1,11 +1,13 @@
 // Tipos de docs/api.md, o contrato com o painel.
 
+import { t } from "./i18n";
+
 export type Causa = { erro: string; acao: string; detalhe?: string };
 
 export type Inicio = { falta_senha: boolean; entrada: boolean; sessao: boolean };
 export type Entrada = { sessao: boolean; falta_codigo: boolean };
 export type Papel = "administrador" | "gestor" | "leitura";
-export const PAPEIS: Record<Papel, string> = { administrador: "Administrador", gestor: "Gestor", leitura: "Leitura" };
+export const PAPEIS: Record<Papel, string> = { get administrador() { return t("Administrador"); }, get gestor() { return t("Gestor"); }, get leitura() { return t("Leitura"); } };
 export type Conta = {
   id: number;
   nome: string;
@@ -154,14 +156,14 @@ export class ErroApi extends Error {
 
 export const avisarSessaoTerminou = () => dispatchEvent(new Event("sessao-terminou"));
 
-const semContato = () => new ErroApi(0, { erro: "o painel não está respondendo", acao: "Confira se você está na mesma rede do servidor ou na VPN. Se está, o seu endereço pode ter saído da lista de quem pode abrir o painel: peça a um administrador para conferir." });
+const semContato = () => new ErroApi(0, { erro: t("o painel não está respondendo"), acao: t("Confira se você está na mesma rede do servidor ou na VPN. Se está, o seu endereço pode ter saído da lista de quem pode abrir o painel: peça a um administrador para conferir.") });
 
 function recusa(status: number, dados: unknown): ErroApi {
   if (status === 401) avisarSessaoTerminou();
   const causa = dados as Partial<Causa> & Mais | null;
   return new ErroApi(status, {
-    erro: causa?.erro || "o painel deu uma resposta que esta tela não entende",
-    acao: causa?.acao || "Atualize a página e tente de novo.",
+    erro: causa?.erro || t("o painel deu uma resposta que esta tela não entende"),
+    acao: causa?.acao || t("Atualize a página e tente de novo."),
     detalhe: causa?.detalhe,
   }, causa ?? {});
 }
@@ -198,7 +200,7 @@ export async function baixarCopia(corpo: { atual: string; senha_copia: string },
     // Antes do pedido: uma pasta sem permissão não gasta o preparo no servidor.
     saida = await arquivo?.createWritable();
   } catch {
-    throw new ErroApi(0, { erro: "não deu para gravar nesse lugar", acao: "Tente de novo e escolha outra pasta." });
+    throw new ErroApi(0, { erro: t("não deu para gravar nesse lugar"), acao: t("Tente de novo e escolha outra pasta.") });
   }
   try {
     const resposta = await fetch("/api/copia", { method: "POST", ...comCorpo(corpo), signal: sinal }).catch(() => { throw semContato(); });
@@ -218,7 +220,7 @@ export async function baixarCopia(corpo: { atual: string; senha_copia: string },
   } catch (e) {
     await saida?.abort().catch(() => {}); // o pipeTo que falhou já descartou
     if (e instanceof ErroApi) throw e;
-    throw new ErroApi(0, { erro: "a cópia não chegou inteira", acao: "O que chegou foi descartado. Confira a conexão e o espaço neste aparelho e tente de novo." });
+    throw new ErroApi(0, { erro: t("a cópia não chegou inteira"), acao: t("O que chegou foi descartado. Confira a conexão e o espaço neste aparelho e tente de novo.") });
   }
 }
 

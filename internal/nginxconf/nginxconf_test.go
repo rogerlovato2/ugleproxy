@@ -694,7 +694,7 @@ func TestPausado(t *testing.T) {
 		"if ($da_cloudflare = 0) {\n        return 403;\n    }", "client_max_body_size 0;",
 		"access_log /logs/acesso.json pausa;", `add_header Retry-After "3600" always;`, `add_header Cache-Control "no-store" always;`,
 		`add_header Strict-Transport-Security "max-age=86400" always;`, `add_header X-Content-Type-Options "nosniff" always;`, `add_header Referrer-Policy "same-origin" always;`,
-		`add_header Content-Security-Policy "default-src 'none';`, "Este site está em pausa. Volte mais tarde.")
+		`add_header Content-Security-Policy "default-src 'none';`, `return 503 "$pagina_da_pausa";`)
 	for _, nao := range []string{"proxy_", "auth_basic", "limit_req", "upstream", "sticky", "10.0.0.", "/api", "ambiguo", "valor-secreto", "valor secreto", "return 200"} {
 		if strings.Contains(conf, nao) {
 			t.Errorf("o site em pausa ainda tem %q:\n%s", nao, conf)
@@ -711,7 +711,7 @@ func TestPausado(t *testing.T) {
 	a, b, ruim := umSite("a.exemplo.com"), umSite("b.exemplo.com"), umSite("c.exemplo.com; x")
 	comum := string(Gerar([]Site{a, b}, opcoes))
 	ruim.Pausado = true
-	if strings.Contains(comum, "log_format") || string(Gerar([]Site{a, b, ruim}, opcoes)) != comum {
+	if strings.Contains(comum, "log_format") || strings.Contains(comum, "accept_language") || string(Gerar([]Site{a, b, ruim}, opcoes)) != comum {
 		t.Errorf("o formato da pausa aparece sem site em pausa:\n%s", comum)
 	}
 	a.Pausado, b.Pausado = true, true
@@ -719,6 +719,23 @@ func TestPausado(t *testing.T) {
 		`'{"t":$msec,"h":"$server_name","m":"$request_method","p":"$caminho","s":$status,"d":$request_time,"ip":"$remote_addr","c":$da_cloudflare,"pausa":1}';` + "\n"
 	if conf := string(Gerar([]Site{a, b}, opcoes)); !strings.HasPrefix(conf, formato) || strings.Count(conf, "log_format") != 1 {
 		t.Errorf("queria o formato da pausa uma vez, no começo:\n%s", conf)
+	} else {
+		// A página segue o idioma do visitante e nada nela sai das aspas nem vira variável.
+		_, mapa, _ := strings.Cut(conf, "map $http_accept_language $pagina_da_pausa {\n")
+		mapa, _, _ = strings.Cut(mapa, "\n}\n")
+		linhas := strings.Split(mapa, "\n")
+		paginas := [][3]string{{"default", "en", "This site is paused. Come back later."}, {`"~*^pt([-,;]|$)"`, "pt-BR", "Este site está em pausa. Volte mais tarde."},
+			{`"~*^es([-,;]|$)"`, "es", "Este sitio está en pausa. Vuelve más tarde."}, {`"~*^fr([-,;]|$)"`, "fr", "Ce site est en pause. Revenez plus tard."}}
+		if len(linhas) != len(paginas) || strings.Count(conf, "map $") != 1 {
+			t.Fatalf("veio:\n%s", conf)
+		}
+		for i, p := range paginas {
+			valor, comeca := strings.CutPrefix(linhas[i], "    "+p[0]+` "<!doctype html><html lang='`+p[1]+"'>")
+			valor, termina := strings.CutSuffix(valor, "<p>"+p[2]+`</p></html>";`)
+			if !comeca || !termina || strings.ContainsAny(valor, "\"$\\") {
+				t.Errorf("queria a página em %s: %s", p[1], linhas[i])
+			}
+		}
 	}
 	// Uma imagem do proxy sem o formato também serve: ele nunca depende do nginx.conf.
 	if strings.Contains(lerNginxConf(t), "log_format pausa") {

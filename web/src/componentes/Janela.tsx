@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ErroApi } from "../api";
 import { useAvisoAoSair, useEnvio, useNaTela } from "../ganchos";
+import { t } from "../i18n";
 import { aoVoltar } from "../rota";
 import { AvisoErro } from "./basicos";
 
@@ -81,13 +82,13 @@ export function Janela({ titulo, fechar, aoSair = fechar, presa, guarda, perda, 
     <dialog ref={dialogo} aria-labelledby={id} onInput={(e) => { if ((e.target as HTMLInputElement).type !== "radio") mexeu.current = true; }} onCancel={(e) => { e.preventDefault(); tentar(); }}
       // O navegador fecha à força no segundo Escape seguido, sem perguntar.
       onClose={() => { if (naTela.current) { dialogo.current!.showModal(); tentar(); } }}>
-      <h2 id={id} tabIndex={-1}>{perguntando ? "Fechar mesmo assim?" : titulo}</h2>
+      <h2 id={id} tabIndex={-1}>{perguntando ? t("Fechar mesmo assim?") : titulo}</h2>
       {perguntando && (
         <>
-          <p className="abertura">{perda ?? "O que você digitou se perde."}</p>
+          <p className="abertura">{perda ?? t("O que você digitou se perde.")}</p>
           <div className="rodape">
-            <button type="button" className="botao" onClick={() => setPerguntando(false)}>Voltar</button>
-            <button type="button" className="botao perigo" onClick={fechar}>Fechar e perder</button>
+            <button type="button" className="botao" onClick={() => setPerguntando(false)}>{t("Voltar")}</button>
+            <button type="button" className="botao perigo" onClick={fechar}>{t("Fechar e perder")}</button>
           </div>
         </>
       )}
@@ -97,7 +98,7 @@ export function Janela({ titulo, fechar, aoSair = fechar, presa, guarda, perda, 
 }
 
 /** Fecha como o Esc: com algo digitado, pergunta antes. */
-export function Fechar({ children = "Cancelar", ocupado }: { children?: ReactNode; ocupado?: boolean }) {
+export function Fechar({ children = t("Cancelar"), ocupado }: { children?: ReactNode; ocupado?: boolean }) {
   const tentar = useContext(TentarFechar);
   return <button type="button" className="botao" aria-disabled={ocupado} onClick={tentar}>{children}</button>;
 }

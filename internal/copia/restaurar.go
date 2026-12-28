@@ -24,6 +24,7 @@ import (
 	leitura "ugleproxy/internal/arquivo"
 	"ugleproxy/internal/cofre"
 	"ugleproxy/internal/dados"
+	"ugleproxy/internal/idioma"
 	"ugleproxy/internal/rede"
 )
 
@@ -125,7 +126,7 @@ func (r Restauracao) rodar(ctx context.Context, trazer func(context.Context) (ma
 			return fmt.Errorf("a restauração que parou no meio ainda não terminou: corrija a causa e rode de novo: %w", err)
 		}
 		r.limpar()
-		fmt.Fprintln(r.Saida, "A restauração que tinha parado no meio terminou agora.")
+		fmt.Fprintln(r.Saida, idioma.T("A restauração que tinha parado no meio terminou agora."))
 		r.dizerRedes(ctx)
 		r.dizerAnterior(anterior)
 		if trazer != nil {
@@ -157,9 +158,9 @@ func (r Restauracao) rodar(ctx context.Context, trazer func(context.Context) (ma
 	if err := r.prepararBanco(ctx, m, chave); err != nil {
 		return err
 	}
-	fmt.Fprintf(r.Saida, "A cópia está inteira. Ela é de %s.\n", m.Criada.UTC().Format(formatoTela))
+	fmt.Fprintln(r.Saida, idioma.T("A cópia está inteira. Ela é de %s.", m.Criada.UTC().Format(formatoTela)))
 	if len(m.Faltando) > 0 {
-		fmt.Fprintf(r.Saida, "Nela faltam os certificados de %q, que não puderam ser lidos quando ela foi feita. O painel emite outros sozinho. Os que alguém enviou, ele refaz com o que está no banco.\n", m.Faltando)
+		fmt.Fprintln(r.Saida, idioma.T("Nela faltam os certificados de %s, que não puderam ser lidos quando ela foi feita. O painel emite outros sozinho. Os que alguém enviou, ele refaz com o que está no banco.", fmt.Sprintf("%q", m.Faltando)))
 	}
 
 	semDados := !r.diaria && r.semDados(ctx)
@@ -168,8 +169,8 @@ func (r Restauracao) rodar(ctx context.Context, trazer func(context.Context) (ma
 		if r.diaria {
 			troca = "Sites, pessoas, tokens e hits daqui serão trocados pelos da cópia. Chave do cofre e certificados continuam."
 		}
-		fmt.Fprintln(r.Saida, "\nEste servidor já tem dados. "+troca+"\nO estado atual fica guardado.")
-		resposta, err := r.Perguntar(ctx, `Para continuar, digite restaurar: `, false)
+		fmt.Fprintf(r.Saida, "\n%s %s\n%s\n", idioma.T("Este servidor já tem dados."), idioma.T(troca), idioma.T("O estado atual fica guardado."))
+		resposta, err := r.Perguntar(ctx, idioma.T("Para continuar, digite restaurar: "), false)
 		if err != nil {
 			return err
 		}
@@ -185,7 +186,7 @@ func (r Restauracao) rodar(ctx context.Context, trazer func(context.Context) (ma
 	if err := r.trocarTudo(chave, anterior); err != nil {
 		return err
 	}
-	fmt.Fprintln(r.Saida, "\nA restauração terminou. Todos precisam entrar de novo, com a senha que valia na data da cópia.")
+	fmt.Fprintln(r.Saida, "\n"+idioma.T("A restauração terminou. Todos precisam entrar de novo, com a senha que valia na data da cópia."))
 	r.dizerRedes(ctx)
 	if semDados {
 		for _, p := range r.pastas() {
@@ -209,11 +210,11 @@ func (r Restauracao) escolher(ctx context.Context) (m manifesto, chave []byte, e
 		return m, nil, errors.New("não há cópia diária neste servidor: restaure o arquivo de uma cópia baixada")
 	}
 	slices.Reverse(lista)
-	fmt.Fprintln(r.Saida, "Cópias diárias deste servidor:")
+	fmt.Fprintln(r.Saida, idioma.T("Cópias diárias deste servidor:"))
 	for n, c := range lista {
 		fmt.Fprintf(r.Saida, "  %d  %s  %.1f MB\n", n+1, c.quando.Format(formatoTela), float64(c.bytes)/1e6)
 	}
-	resposta, err := r.Perguntar(ctx, "Número da cópia: ", false)
+	resposta, err := r.Perguntar(ctx, idioma.T("Número da cópia: "), false)
 	if err != nil {
 		return m, nil, err
 	}
@@ -268,7 +269,7 @@ func (r Restauracao) semDados(ctx context.Context) bool {
 }
 
 func (r Restauracao) dizerAnterior(anterior string) {
-	fmt.Fprintf(r.Saida, "O estado de antes, se havia dados, está na pasta %s de cada lugar onde algo foi trocado: volumes ugleproxy_dados e ugleproxy_conf e /opt/ugleproxy/segredos.\nO README diz como voltar a ele e como apagar.\n", anterior)
+	fmt.Fprintln(r.Saida, idioma.T("O estado de antes, se havia dados, está na pasta %s de cada lugar onde algo foi trocado: volumes ugleproxy_dados e ugleproxy_conf e /opt/ugleproxy/segredos.\nO README diz como voltar a ele e como apagar.", anterior))
 }
 
 // dizerRedes avisa que a lista veio da cópia: em outra rede, ela tranca quem restaurou.
@@ -276,9 +277,9 @@ func (r Restauracao) dizerRedes(ctx context.Context) {
 	redes, err := dados.RedesDoArquivo(context.WithoutCancel(ctx), filepath.Join(r.Dados, nomeBanco))
 	switch {
 	case err != nil:
-		fmt.Fprintf(r.Saida, "\nA lista de quem pode abrir o painel não pôde ser lida. Até ela ser esvaziada, o painel só abre no servidor, em https://127.0.0.1:9443. Para esvaziá-la, com o painel no ar:\n  %s liberar\n\n", rede.Comando)
+		fmt.Fprintf(r.Saida, "\n%s\n\n", idioma.T("A lista de quem pode abrir o painel não pôde ser lida. Até ela ser esvaziada, o painel só abre no servidor, em https://127.0.0.1:9443. Para esvaziá-la, com o painel no ar:\n  %s liberar", rede.Comando))
 	case len(redes.Itens) > 0:
-		fmt.Fprintf(r.Saida, "\nO painel só abre destas redes, que vieram da cópia: %s.\nSe a sua não está entre elas, cadastre-a com o painel no ar:\n  %s adicionar REDE\nPara voltar a abrir de qualquer rede privada:\n  %[2]s liberar\n\n", redes.Texto(), rede.Comando)
+		fmt.Fprintf(r.Saida, "\n%s\n\n", idioma.T("O painel só abre destas redes, que vieram da cópia: %s.\nSe a sua não está entre elas, cadastre-a com o painel no ar:\n  %s adicionar REDE\nPara voltar a abrir de qualquer rede privada:\n  %s liberar", redes.Texto(), rede.Comando, rede.Comando))
 	}
 }
 
@@ -305,7 +306,7 @@ func (l leitorCtx) Read(p []byte) (int, error) {
 // extrair põe o banco e os certificados nas pastas de trabalho. A chave fica na memória: ela só
 // vai para a pasta dela depois de tudo conferido.
 func (r Restauracao) extrair(ctx context.Context, arquivo io.Reader) (m manifesto, chave []byte, err error) {
-	claro, err := decifrar(leitorCtx{ctx, arquivo}, func() (string, error) { return r.Perguntar(ctx, "Senha da cópia: ", true) })
+	claro, err := decifrar(leitorCtx{ctx, arquivo}, func() (string, error) { return r.Perguntar(ctx, idioma.T("Senha da cópia: "), true) })
 	if err != nil {
 		return m, nil, err
 	}

@@ -1,76 +1,76 @@
-# Manual do ugleproxy
+# ugleproxy manual
 
-Continuação do [README](../README.md), com a operação do dia a dia.
+Continuation of the [README](../README.md), with day-to-day operation.
 
-## Atualizar
+## Update
 
-Repita os dois comandos da instalação. Senha, sites e chave continuam os mesmos. Se você nunca escolheu um usuário, ele é `admin`. Se a versão nova não for construída ou não subir, a anterior volta ao ar. Se o instalador disser que não conseguiu restaurar o banco, siga os passos que ele mostra: a cópia fica guardada.
+Repeat the two installation commands. The password, the sites and the key stay the same. If you never chose a username, it is `admin`. If the new version fails to build or to start, the previous one comes back up. If the installer says it could not restore the database, follow the steps it shows: the copy is kept.
 
-Se faltar energia durante a atualização, o painel pode ficar parado. Com o servidor ligado, rode o instalador de novo. Se ele avisar que sobrou uma pasta, siga o que ele diz sobre ela.
+If the power goes out during the update, the panel may stay stopped. With the server on, run the installer again. If it warns that a folder was left over, follow what it says about it.
 
-## Passar para certificados de verdade
+## Switch to real certificates
 
-Faça isto antes de adicionar mais sites: um site novo aproveita o certificado de testes que já atende o endereço dele.
+Do this before adding more sites: a new site reuses the test certificate that already covers its address.
 
-1. No servidor, acrescente ao `/opt/ugleproxy/.env` o endereço de produção da Let's Encrypt e rode o instalador:
+1. On the server, add the Let's Encrypt production address to `/opt/ugleproxy/.env` and run the installer:
 
    ```bash
    echo 'ACME_DIRETORIO=https://acme-v02.api.letsencrypt.org/directory' >> /opt/ugleproxy/.env
    /root/ugleproxy/instalar.sh
    ```
 
-2. No painel, como administrador, abra Certificados. Em cada certificado, clique em **Renovar agora** e confirme. Sem isso, o certificado de testes continua em uso até chegar a data de renovar. Um certificado criado por um site só renova com ele no ar: se não está, publique-o primeiro. Os enviados não mudam.
+2. In the panel, as an administrator, open Certificates. On each certificate, click **Renew now** and confirm. Without this, the test certificate stays in use until its renewal date arrives. A certificate created by a site only renews while that site is up: if it is not, publish it first. Uploaded certificates do not change.
 
-3. Quando a renovação terminar, abra cada site no navegador e confira se o cadeado aparece sem aviso. Se o aviso continuar, clique em **Renovar agora** mais uma vez: o painel pode ter usado um certificado de testes que já estava guardado.
+3. When the renewal finishes, open each site in the browser and check that the padlock appears with no warning. If the warning remains, click **Renew now** once more: the panel may have used a test certificate that was already stored.
 
-A Let's Encrypt limita quantos certificados emite por semana para os mesmos nomes: não renove de novo o que já está certo.
+Let's Encrypt limits how many certificates it issues per week for the same names: do not renew again what is already right.
 
-## Certificados sem site ou próprios
+## Certificates without a site, or your own
 
-Quem adiciona um site não precisa cuidar do certificado: o painel pede e renova. Em **Certificados**, um administrador também pode:
+If you add a site, you do not need to look after the certificate: the panel requests and renews it. In **Certificates**, an administrator can also:
 
-- **Conectar conta:** guarda um token da Cloudflare, com o nome que você quiser, sem adicionar um site. O painel acha os domínios dele. **Apagar** tira o token do painel, não da Cloudflare.
-- **Adicionar certificado, Pedir um novo:** o painel pede à Let's Encrypt e renova sozinho, mesmo sem site.
-- **Adicionar certificado, Enviar o meu:** você envia o certificado com a cadeia e a chave privada, em PEM. **O painel não renova este.** Ele avisa 30 dias antes do fim. Se a validade for curta, avisa no último terço dela. Depois troca por outro sem tirar os sites do ar, em **Enviar um novo**.
+- **Connect account:** stores a Cloudflare token, under any name you like, without adding a site. The panel finds its domains. **Delete** removes the token from the panel, not from Cloudflare.
+- **Add certificate, Request a new one:** the panel requests it from Let's Encrypt and renews it on its own, even without a site.
+- **Add certificate, Upload my own:** you upload the certificate with its chain and the private key, in PEM. **The panel does not renew this one.** It warns you 30 days before it expires. If the validity is short, it warns in the last third of it. Later you replace it with another without taking the sites down, in **Upload a new one**.
 
-Se a chave tem senha, tire a senha no seu computador, envie o arquivo novo e depois apague-o:
+If the key has a passphrase, remove the passphrase on your computer, upload the new file and then delete it:
 
 ```bash
 openssl pkey -in chave.pem -out chave-sem-senha.pem
 ```
 
-Um site novo usa um destes certificados quando algum atende o endereço dele. Entre vários, o painel prefere o que renova sozinho. Para levar um site de um certificado enviado para um que renova, abra o site, clique em **Trocar certificado** e escolha **Todos os subdomínios**. Se quiser só um endereço, peça antes em **Adicionar certificado**. Eles ficam quando o último site sai: para tirar, abra o certificado e clique em **Remover**.
+A new site uses one of these certificates when one covers its address. Among several, the panel prefers the one that renews on its own. To move a site from an uploaded certificate to one that renews, open the site, click **Change certificate** and choose **All subdomains**. If you want just one address, first request it in **Add certificate**. They stay when the last site is gone: to remove one, open the certificate and click **Remove**.
 
-## Pausar um site
+## Pause a site
 
-Em **Sites**, o botão de pausa ao lado do lápis tira o site do ar por um tempo sem apagar nada. Quem abrir vê "Este site está em pausa. Volte mais tarde." O botão vira um triângulo, que coloca o site de volta. O certificado continua sendo renovado durante a pausa. Uma conexão que já estava aberta, como a de um chat ao vivo, segue até um dos lados fechar ou ficar 1 hora sem nenhum dado, ou até 12 horas depois da publicação.
+In **Sites**, the pause button next to the pencil takes the site offline for a while without deleting anything. Visitors see "This site is paused. Come back later." The button turns into a triangle, which puts the site back online. The certificate keeps being renewed during the pause. A connection that was already open, such as a live chat, continues until one side closes it or it goes 1 hour without any data, or until 12 hours after publishing.
 
-## Opções avançadas de um site
+## Advanced options of a site
 
-Em **Sites**, clique no lápis do site e abra **Opções avançadas**. Só um administrador vê e muda. Tudo é opcional, e um **Salvar tudo** aplica as mudanças de uma vez. Se o nginx recusar, o site volta ao que estava.
+In **Sites**, click the site's pencil and open **Advanced options**. Only an administrator sees and changes them. Everything is optional, and one **Save all** applies the changes at once. If nginx rejects them, the site goes back to how it was.
 
-- **O que o site mostra**: um serviço da sua rede, até 8 destinos que dividem os hits (em rodízio, por peso, por menos conexões, com cada visitante no mesmo servidor ou com os outros de reserva), uma página fixa em HTML ou só os caminhos com regra. O nginx descobre um destino parado com um hit de verdade, não com um teste separado.
-- **Caminhos com outro destino**: manda `/api`, por exemplo, para outro servidor.
-- **Cabeçalhos para o destino**: como uma chave que o destino exige. O valor secreto fica cifrado e não aparece de novo.
-- **Senha antes de abrir**: para um serviço sem login próprio. Não serve para um site que já usa o cabeçalho `Authorization`.
-- **Segurança no navegador**: HSTS e outros. O HSTS é difícil de desfazer: comece com um prazo curto.
-- **Cloudflare na frente**: para um site com a nuvem laranja ligada. Pode recusar quem não vem da Cloudflare, mas não quem vem por outra conta dela: use a senha junto. As faixas de IP dela ficam em `proxy/nginx.conf`.
+- **What the site shows**: a service on your network, up to 8 destinations that share the hits (round robin, by weight, by least connections, with each visitor on the same server or with the others as backup), a static HTML page or only the paths that have a rule. nginx finds out that a destination is down through a real hit, not through a separate test.
+- **Paths with another destination**: sends `/api`, for example, to another server.
+- **Headers to the destination**: such as a key the destination requires. The secret value is stored encrypted and is not shown again.
+- **Password before opening**: for a service with no login of its own. It does not work for a site that already uses the `Authorization` header.
+- **Browser security**: HSTS and others. HSTS is hard to undo: start with a short period.
+- **Cloudflare in front**: for a site with the orange cloud on. It can refuse anyone who does not come from Cloudflare, but not anyone who comes through another Cloudflare account: use the password as well. Its IP ranges are in `proxy/nginx.conf`.
 
-Para um site que não pode ficar aberto nem por um instante, ligue tudo antes de ele existir:
+For a site that cannot be left open even for an instant, turn everything on before it exists:
 
-1. Em **Adicionar site**, preencha o endereço e o destino.
-2. Abra **Proteger antes de publicar** e ligue a senha ou o que mais precisar.
-3. Publique. A primeira configuração que vai ao ar já tem as opções.
+1. In **Add site**, fill in the address and the destination.
+2. Open **Protect before publishing** and turn on the password or whatever else you need.
+3. Publish. The first configuration that goes live already has the options.
 
-Remover um site apaga as opções dele. Ao publicar de novo, faça os mesmos passos.
+Removing a site deletes its options. When publishing it again, follow the same steps.
 
-Um site com regras recusa com o erro 400 os caminhos que o destino poderia ler de outro jeito, como os que têm barra dupla, `%2F`, `%23` ou `%25`. Se um aplicativo precisa deles, use um endereço separado para ele. Os detalhes estão em `api.md`.
+A site with rules refuses, with error 400, paths that the destination could read in a different way, such as those with a double slash, `%2F`, `%23` or `%25`. If an application needs them, use a separate address for it. The details are in `api.md`.
 
-Em qualquer site, um download que passa 60 segundos sem avançar, como um vídeo em pausa, é encerrado pelo nginx.
+On any site, a download that goes 60 seconds without progressing, such as a paused video, is closed by nginx.
 
-## Importar vários sites
+## Import many sites
 
-Para trazer muitos sites de uma vez, como os de outro proxy, escreva um JSON com o que você preencheria na tela:
+To bring in many sites at once, such as those from another proxy, write a JSON with what you would fill in on the screen:
 
 ```json
 {"sites": [
@@ -83,7 +83,7 @@ Para trazer muitos sites de uma vez, como os de outro proxy, escreva um JSON com
 ]}
 ```
 
-Confira antes e só depois importe:
+Check first and only then import:
 
 ```bash
 cd /opt/ugleproxy
@@ -91,134 +91,134 @@ docker compose exec -T painel ugleproxy sites importar --conferir < sites.json
 docker compose exec -T painel ugleproxy sites importar < sites.json
 ```
 
-- Se um site da lista tem problema, nenhum é gravado. Um que já existe fica como está. Se ele é diferente do que a lista pede, como sem a senha, a linha dele começa com `ATENÇÃO`, diz o que difere e o comando termina com erro, também com `--conferir`. A senha em si não é comparada.
-- Cada site é gravado já com as opções. O painel no ar começa a publicar em até 1 minuto. Se ele reiniciar antes disso, abra **Sites** e publique de novo.
-- O domínio precisa estar em uma conta da Cloudflare conectada na tela Certificados ou em um certificado que já vale.
-- Com `"sortear": true`, o site nasce trancado com uma senha que ninguém conhece. Defina a sua no lápis do site, em **Opções avançadas**.
-- O comando nunca mostra os valores secretos, mas eles estão no arquivo. Apague-o no fim ou mande o JSON direto de outro servidor, sem gravar: `gerar-lista | ssh SERVIDOR 'cd /opt/ugleproxy && docker compose exec -T painel ugleproxy sites importar'`.
+- If one site in the list has a problem, none is saved. One that already exists stays as it is. If it differs from what the list asks for, for instance without the password, its line starts with `WARNING`, says what differs and the command ends with an error, also with `--conferir`. The password itself is not compared.
+- Each site is saved with its options already. The running panel starts publishing within 1 minute. If it restarts before that, open **Sites** and publish again.
+- The domain must be in a Cloudflare account connected on the Certificates screen or in a certificate that is already valid.
+- With `"sortear": true`, the site is created locked with a password nobody knows. Set your own with the site's pencil, in **Advanced options**.
+- The command never shows the secret values, but they are in the file. Delete it at the end or send the JSON straight from another server, without saving it: `gerar-lista | ssh SERVIDOR 'cd /opt/ugleproxy && docker compose exec -T painel ugleproxy sites importar'`.
 
-Todos os campos estão em `api.md`.
+All the fields are in `api.md`.
 
-## Redefinir a senha
+## Reset the password
 
 ```bash
 cd /opt/ugleproxy && docker compose exec painel ugleproxy redefinir-senha
 ```
 
-O comando vale para o primeiro administrador: apaga a senha, o código no celular, os códigos de recuperação e as sessões dele, cancela os convites que ele fez e mostra o usuário dele e um código. Abra `https://IP-DO-SERVIDOR:9443/#codigo=CODIGO`, com o código no lugar de `CODIGO`, para escolher de novo o nome, o usuário e a senha. As outras pessoas pedem um link novo a um administrador. Os sites continuam no ar.
+The command applies to the first administrator: it erases that account's password, phone code, recovery codes and sessions, cancels the invitations it made and shows its username and a code. Open `https://IP-DO-SERVIDOR:9443/#codigo=CODIGO`, with the code in place of `CODIGO`, to choose the name, username and password again. Other people ask an administrator for a new link. The sites stay up.
 
-## Quem pode abrir o painel
+## Who can open the panel
 
-De fábrica, o painel abre de qualquer rede privada: a rede local, a da VPN e as outras que o servidor alcança. Para limitar, entre como administrador, abra Configurações e clique em **Mudar** em "Quem pode abrir o painel". Cadastre até 50 IPs ou redes, como `192.168.1.40` ou `192.168.1.0/24`. A partir daí, só eles abrem o painel e quem estava usando de outro lugar cai na hora.
+Out of the box, the panel opens from any private network: the local network, the VPN's and the others the server reaches. To restrict it, sign in as an administrator, open Settings and click **Change** under "Who can open the panel". Register up to 50 IPs or networks, such as `192.168.1.40` or `192.168.1.0/24`. From then on, only they can open the panel, and anyone who was using it from somewhere else is disconnected immediately.
 
-- Prefira a rede ao IP: o IP de casa pode mudar sozinho.
-- Endereço público nunca abre o painel, nem cadastrado. De fora, use uma VPN e cadastre a rede dela.
-- No servidor, `https://127.0.0.1:9443` sempre abre, com qualquer lista. O IP dele na rede segue a lista como qualquer outro.
-- Os sites publicados não mudam: a lista é só do painel.
+- Prefer the network to the IP: your home IP may change on its own.
+- A public address never opens the panel, not even if registered. From outside, use a VPN and register its network.
+- On the server, `https://127.0.0.1:9443` always opens, with any list. The server's IP on the network follows the list like any other.
+- Published sites are not affected: the list is only for the panel.
 
-A mesma lista pode ser mudada no servidor. Vale em até 5 segundos, sem reiniciar:
+The same list can be changed on the server. It takes effect within 5 seconds, without restarting:
 
 ```bash
 cd /opt/ugleproxy
-docker compose exec painel ugleproxy acesso                                  # mostra a lista
-docker compose exec painel ugleproxy acesso adicionar 192.168.1.0/24 "Casa"  # cadastra
-docker compose exec painel ugleproxy acesso remover 192.168.1.0/24           # tira
-docker compose exec painel ugleproxy acesso liberar                          # esvazia
+docker compose exec painel ugleproxy acesso                                  # shows the list
+docker compose exec painel ugleproxy acesso adicionar 192.168.1.0/24 "Casa"  # registers
+docker compose exec painel ugleproxy acesso remover 192.168.1.0/24           # removes
+docker compose exec painel ugleproxy acesso liberar                          # empties
 ```
 
-O sentido da lista muda nas pontas: com a **primeira** rede cadastrada, só ela passa a abrir o painel. Sem a **última**, qualquer rede privada volta a abrir.
+The meaning of the list flips at the ends: with the **first** network registered, only it can open the panel. Without the **last** one, any private network can open it again.
 
-### Se você ficou trancado do lado de fora
+### If you are locked out
 
-A tela avisa antes de salvar uma lista sem o seu endereço, mas não impede. Se o navegador não abre mais o painel, entre no servidor e cadastre o seu IP ou a sua rede:
+The screen warns you before saving a list without your address, but does not stop you. If the browser no longer opens the panel, log in to the server and register your IP or your network:
 
 ```bash
 cd /opt/ugleproxy && docker compose exec painel ugleproxy acesso adicionar 192.168.1.0/24
 ```
 
-Se não sabe qual é o seu IP, esvazie a lista. O painel volta a abrir de qualquer rede privada:
+If you do not know your IP, empty the list. The panel then opens from any private network again:
 
 ```bash
 cd /opt/ugleproxy && docker compose exec painel ugleproxy acesso liberar
 ```
 
-Também dá para abrir a tela sem mudar a lista, por um túnel SSH. No seu computador, rode o comando, deixe-o aberto e entre em `https://127.0.0.1:9443`. A porta precisa ser a mesma dos dois lados:
+You can also open the screen without changing the list, through an SSH tunnel. On your computer, run the command, leave it open and go to `https://127.0.0.1:9443`. The port must be the same on both sides:
 
 ```bash
 ssh -L 9443:127.0.0.1:9443 USUARIO@SERVIDOR
 ```
 
-Por esse caminho, os logins com erro vindos do próprio servidor (127.x e ::1) contam juntos: 5 erros podem bloquear o acesso pelo túnel por até 15 minutos. Reiniciar o painel limpa a contagem.
+Through this route, failed logins coming from the server itself (127.x and ::1) are counted together: 5 errors can block access through the tunnel for up to 15 minutes. Restarting the panel clears the count.
 
-A lista nunca impede o painel de subir. Se os comandos acima disserem que o painel não está rodando, o problema é outro. Veja o motivo no log:
+The list never prevents the panel from starting. If the commands above say the panel is not running, the problem is something else. See the reason in the log:
 
 ```bash
 cd /opt/ugleproxy && docker compose logs painel
 ```
 
-Se o log disser que a lista não pôde ser lida quando o painel subiu, ele só abre em `https://127.0.0.1:9443` até conseguir ler. Com o painel já no ar, vale a última lista lida. Nos dois casos, ele tenta de novo sozinho a cada 2 segundos e o log diz quando ela voltou a ser lida. Só use `acesso liberar` se isso não acontecer.
+If the log says the list could not be read when the panel started, it only opens at `https://127.0.0.1:9443` until it manages to read it. With the panel already running, the last list read applies. In both cases, it retries on its own every 2 seconds and the log says when the list was read again. Only use `acesso liberar` if that does not happen.
 
-## Cópia de segurança
+## Backups
 
-São duas. Uma não substitui a outra:
+There are two. One does not replace the other:
 
-| | Cópia diária | Cópia baixada |
+| | Daily copy | Downloaded copy |
 |---|---|---|
-| O que é | Só o banco: sites, pessoas, tokens, hits e certificados que você enviou | Tudo: banco, certificados e chave do cofre, em um arquivo cifrado |
-| Onde fica | No próprio servidor, as 7 últimas | Onde você guardar |
-| Serve para | Voltar atrás de um erro | Perder o servidor inteiro |
-| Quando | Todo dia às 3h, no fuso do servidor. Se o painel estava parado nessa hora, quando ele voltar | Quando um administrador pedir |
+| What it is | Only the database: sites, people, tokens, hits and certificates you uploaded | Everything: database, certificates and vault key, in one encrypted file |
+| Where it is | On the server itself, the last 7 | Wherever you keep it |
+| Good for | Rolling back a mistake | Losing the whole server |
+| When | Every day at 3 a.m., in the server's time zone. If the panel was stopped at that time, when it comes back | When an administrator asks |
 
-**Baixe uma cópia depois de instalar e sempre que mudar sites, pessoas, tokens ou certificados enviados.** Se o servidor se perder, a cópia diária vai junto. Se trocar o fuso do servidor, rode o instalador de novo para o painel saber.
+**Download a copy after installing and whenever you change sites, people, tokens or uploaded certificates.** If the server is lost, the daily copy goes with it. If you change the server's time zone, run the installer again so the panel knows.
 
-### Baixar a cópia
+### Download the copy
 
-No painel, como administrador, abra Configurações e clique em **Copiar agora**. Escolha uma senha para o arquivo, com 12 caracteres ou mais. Confirme com a sua senha do painel.
+In the panel, as an administrator, open Settings and click **Copy now**. Choose a password for the file, with 12 characters or more. Confirm with your panel password.
 
-Guarde o arquivo fora do servidor e a senha dele em outro lugar, como um cofre de senhas. **Sem a senha, ninguém abre a cópia, nem você.** Quem tiver os dois tem os tokens da Cloudflare e as chaves dos certificados. O formato está em [copia-de-seguranca.md](copia-de-seguranca.md).
+Keep the file off the server and its password somewhere else, such as a password manager. **Without the password, nobody can open the copy, not even you.** Whoever has both has the Cloudflare tokens and the certificate keys. The format is described in [copia-de-seguranca.md](copia-de-seguranca.md).
 
-O arquivo não leva o `/opt/ugleproxy/.env`, que tem as portas e, se você passou para certificados de verdade, a linha `ACME_DIRETORIO`. Se você mudou esse arquivo, anote o que mudou.
+The file does not include `/opt/ugleproxy/.env`, which has the ports and, if you switched to real certificates, the `ACME_DIRETORIO` line. If you changed that file, write down what you changed.
 
-### Restaurar em um servidor novo
+### Restore on a new server
 
-Você precisa do arquivo `.copia`, da senha dele e deste projeto. Use a mesma versão do ugleproxy ou uma mais nova.
+You need the `.copia` file, its password and this project. Use the same version of ugleproxy or a newer one.
 
-1. Na sua máquina, na pasta do projeto, envie o projeto e a cópia:
+1. On your machine, in the project folder, send the project and the copy:
 
    ```bash
    git archive HEAD | ssh root@SERVIDOR 'rm -rf /root/ugleproxy && mkdir /root/ugleproxy && tar -x -C /root/ugleproxy'
    scp ARQUIVO.copia root@SERVIDOR:/root/ugleproxy.copia
    ```
 
-2. Se você tinha mudado o `.env`, crie-o de novo no servidor antes de instalar, com `mkdir -p /opt/ugleproxy && nano /opt/ugleproxy/.env`. Ele precisa ter `PORTA_HTTP` e `PORTA_HTTPS`, uma por linha, como `PORTA_HTTP=8080`, e a `PORTA_HTTPS_PUBLICA`, se não era a 443. Se você usava certificados de verdade, inclua também `ACME_DIRETORIO=https://acme-v02.api.letsencrypt.org/directory`: sem ela, os próximos certificados saem do ambiente de testes.
+2. If you had changed `.env`, create it again on the server before installing, with `mkdir -p /opt/ugleproxy && nano /opt/ugleproxy/.env`. It must have `PORTA_HTTP` and `PORTA_HTTPS`, one per line, such as `PORTA_HTTP=8080`, and `PORTA_HTTPS_PUBLICA`, if it was not 443. If you were using real certificates, also include `ACME_DIRETORIO=https://acme-v02.api.letsencrypt.org/directory`: without it, the next certificates come from the test environment.
 
-3. Entre no servidor com `ssh root@SERVIDOR`, instale e restaure. Não precisa abrir o link nem criar a senha do painel:
+3. Log in to the server with `ssh root@SERVIDOR`, install and restore. You do not need to open the link or create the panel password:
 
    ```bash
    /root/ugleproxy/instalar.sh
    /opt/ugleproxy/restaurar.sh /root/ugleproxy.copia
    ```
 
-4. Digite a senha da cópia quando ela for pedida. Ela não aparece na tela.
+4. Type the copy's password when asked. It is not shown on screen.
 
-5. Abra `https://IP-DO-SERVIDOR:9443` e entre com o usuário e a senha que valiam na data da cópia. O painel publica os sites em até 1 minuto: confira na tela Sites.
+5. Open `https://IP-DO-SERVIDOR:9443` and sign in with the username and password that were valid on the date of the copy. The panel publishes the sites within 1 minute: check on the Sites screen.
 
-6. Se o IP mudou, aponte o DNS dos sites e as portas do roteador para o servidor novo. Depois, apague a cópia do servidor com `rm /root/ugleproxy.copia`.
+6. If the IP changed, point the sites' DNS and the router ports to the new server. Then delete the copy from the server with `rm /root/ugleproxy.copia`.
 
-A restauração encerra todas as sessões e cancela os convites que estavam abertos. A lista de [quem pode abrir o painel](#quem-pode-abrir-o-painel) volta como estava na cópia. Se ela não estiver vazia, o comando mostra as redes: em uma rede diferente, cadastre a sua no servidor antes de abrir o painel.
+Restoring ends all sessions and cancels the invitations that were open. The list of [who can open the panel](#who-can-open-the-panel) comes back as it was in the copy. If it is not empty, the command shows the networks: on a different network, register yours on the server before opening the panel.
 
-### Restaurar por cima de um servidor em uso
+### Restore over a server in use
 
-O comando é o mesmo: `/opt/ugleproxy/restaurar.sh ARQUIVO`. Ele confere a cópia inteira, avisa que o servidor já tem dados e só continua se você digitar `restaurar`. O painel para durante a troca e os sites continuam no ar.
+The command is the same: `/opt/ugleproxy/restaurar.sh ARQUIVO`. It checks the whole copy, warns that the server already has data and only continues if you type `restaurar`. The panel stops during the swap and the sites stay up.
 
-O estado de antes fica em pastas de mesmo nome, `anterior-DATA`, uma em cada lugar onde algo foi trocado: nos volumes `ugleproxy_dados` e `ugleproxy_conf` e em `/opt/ugleproxy/segredos`. Elas têm a chave antiga e o banco antigo: apague-as quando tudo estiver certo. Troque `DATA` pela que o comando mostrou:
+The previous state is kept in folders with the same name, `anterior-DATA`, one in each place where something was replaced: in the `ugleproxy_dados` and `ugleproxy_conf` volumes and in `/opt/ugleproxy/segredos`. They hold the old key and the old database: delete them once everything is right. Replace `DATA` with the one the command showed:
 
 ```bash
 VOLUMES=$(dirname "$(dirname "$(docker volume inspect -f '{{.Mountpoint}}' ugleproxy_dados)")")
 rm -rf "$VOLUMES"/ugleproxy_{dados,conf}/_data/anterior-DATA /opt/ugleproxy/segredos/anterior-DATA
 ```
 
-Para desfazer a restauração, em vez de apagar, rode o bloco inteiro como root:
+To undo the restore, instead of deleting, run the whole block as root:
 
 ```bash
 bash <<'FIM'
@@ -242,51 +242,51 @@ docker compose up -d --wait
 FIM
 ```
 
-As sessões e os convites que valiam antes da restauração voltam a valer. O que tinha sido restaurado fica nas pastas `desfeita` dos mesmos três lugares. Apague-as depois de conferir o painel.
+The sessions and invitations that were valid before the restore become valid again. What had been restored is kept in the `desfeita` folders in the same three places. Delete them after checking the panel.
 
-### Se a restauração parar no meio
+### If the restore stops halfway
 
-Se faltar energia ou o disco falhar durante a troca, o painel não sobe até ela terminar. Rode o comando sem nenhum arquivo:
+If the power goes out or the disk fails during the swap, the panel does not start until the swap finishes. Run the command with no file:
 
 ```bash
 /opt/ugleproxy/restaurar.sh
 ```
 
-Ele termina o que faltava. Se você informar um arquivo, ele termina a restauração anterior, avisa que o arquivo ainda não foi restaurado e pede para rodar de novo. Se nada tinha sido trocado ainda, ele diz isso e liga o painel de novo com os dados de antes.
+It finishes what was left. If you give it a file, it finishes the previous restore, warns that the file has not been restored yet and asks you to run it again. If nothing had been replaced yet, it says so and starts the panel again with the previous data.
 
-### Voltar a uma cópia diária
+### Go back to a daily copy
 
-Só no mesmo servidor, porque ela depende da chave que está nele:
+Only on the same server, because it depends on the key that is there:
 
 ```bash
 /opt/ugleproxy/restaurar.sh --diaria
 ```
 
-O comando mostra as cópias que existem, com data e hora em UTC. Digite o número de uma. Não há senha. Ele confere a cópia e só continua se você digitar `restaurar`. Como na cópia baixada, todos precisam entrar de novo e os convites que estavam abertos são cancelados. A chave, os certificados e as outras cópias diárias continuam.
+The command shows the existing copies, with date and time in UTC. Type the number of one. There is no password. It checks the copy and only continues if you type `restaurar`. As with the downloaded copy, everyone has to sign in again and the invitations that were open are cancelled. The key, the certificates and the other daily copies remain.
 
-O banco de antes fica na pasta `anterior-DATA` do volume `ugleproxy_dados`. Para desfazer ou apagar, use os blocos de [Restaurar por cima de um servidor em uso](#restaurar-por-cima-de-um-servidor-em-uso).
+The previous database is kept in the `anterior-DATA` folder of the `ugleproxy_dados` volume. To undo or delete, use the blocks in [Restore over a server in use](#restore-over-a-server-in-use).
 
-Se faltar um certificado que mudou depois da cópia, o painel emite outro sozinho em alguns minutos. Um certificado que você enviou volta como estava no dia da cópia: se já tinha enviado um mais novo, envie de novo.
+If a certificate that changed after the copy is missing, the panel issues another on its own within a few minutes. A certificate you uploaded comes back as it was on the day of the copy: if you had already uploaded a newer one, upload it again.
 
-## Testes
+## Tests
 
-Contra um servidor só de testes, nunca um em uso: `UGLEPROXY_TESTE=usuario@servidor testes/integracao.sh`. O mesmo vale para `testes/instalador.sh`, `testes/pebble.sh` e `testes/ciclo.sh`, que apaga a instalação do servidor. Menos `instalador.sh`, todos precisam do Go no seu computador, na versão do `go.mod` ou mais nova: os testes são compilados nele.
+Against a test-only server, never one in use: `UGLEPROXY_TESTE=usuario@servidor testes/integracao.sh`. The same goes for `testes/instalador.sh`, `testes/pebble.sh` and `testes/ciclo.sh`, which erases the server's installation. Except for `instalador.sh`, all of them need Go on your computer, at the version in `go.mod` or newer: the tests are compiled there.
 
-Para desenvolver fora do contêiner, `ARQUIVO_LOCALIZACAO` diz ao painel onde está a base `.mmdb`. É só para desenvolvimento: na instalação, a base já está na imagem e a variável não é usada.
+To develop outside the container, `ARQUIVO_LOCALIZACAO` tells the panel where the `.mmdb` database is. It is for development only: in an installation, the database is already in the image and the variable is not used.
 
-## Localização dos hits
+## Hit location
 
-O país, o estado e a cidade de cada hit vêm da base DB-IP City Lite, que fica dentro da imagem do painel. A consulta é feita no próprio servidor: nenhum IP de visitante sai dele. De cada hit, o banco guarda só o país: a cidade e o estado são procurados na base quando ele aparece na tela. Para estatísticas, fica por 1 ano a contagem de hits por dia, site, país e estado, sem IP nem cidade. Sem a base, o painel funciona e os hits aparecem como Desconhecido.
+The country, state and city of each hit come from the DB-IP City Lite database, which is inside the panel image. The lookup is done on the server itself: no visitor IP leaves it. For each hit, the database stores only the country: the city and state are looked up in the DB-IP database when the hit appears on screen. For statistics, the count of hits per day, site, country and state is kept for 1 year, with no IP or city. Without the DB-IP database, the panel works and hits appear as Unknown.
 
-Para o mapa, o painel conta visitantes: cada IP conta uma vez por dia em cada site.
+For the map, the panel counts visitors: each IP counts once a day on each site.
 
-- Por 1 ano fica só a contagem, por dia, site, país, estado e cidade, sem IP.
-- Para não contar o mesmo IP duas vezes, o banco guarda uma marca dele, feita com uma chave aleatória que muda a cada dia (HMAC-SHA256). De IPv6, a marca é da rede /64. A chave fica cifrada pela chave do cofre.
-- A chave e as marcas de um dia servem até o fim do dia seguinte, em UTC, e depois são apagadas. Com o painel parado, elas são apagadas quando ele voltar. Sem a chave, uma marca não leva de volta ao IP.
-- Três lugares guardam o banco inteiro, com a chave e as marcas dos dias que estavam abertos, até alguém apagar: as pastas `anterior-DATA`, depois de uma restauração, as pastas `desfeita`, depois de desfazer uma, e `/opt/ugleproxy/nova.*/banco`, depois de uma atualização que falhou sem conseguir devolver o banco ou que foi interrompida, como em uma queda de energia. Apague-os quando o painel estiver certo. No último caso, siga antes o que o instalador mostrou: ali pode estar a única cópia boa do banco.
-- Enquanto a chave existe, quem tiver o banco e a chave do cofre consegue descobrir quais IPv4 abriram cada site naquele dia, testando todos. São os de hoje e de ontem. Com esses dois arquivos também se leem os IPs da lista de hits, das últimas 24 horas.
-- As cópias de segurança não levam a chave nem as marcas do dia. Por isso, depois de restaurar uma cópia feita hoje, quem já tinha contado hoje pode contar de novo. Elas levam a lista de hits das 24 horas anteriores, com o IP cifrado: nas 7 cópias diárias do servidor, esses IPs duram mais que as 24 horas da lista, para quem tiver também a chave do cofre.
+- Only the count is kept for 1 year, by day, site, country, state and city, with no IP.
+- To avoid counting the same IP twice, the database stores a mark of it, made with a random key that changes every day (HMAC-SHA256). For IPv6, the mark is of the /64 network. The key is encrypted with the vault key.
+- A day's key and marks are used until the end of the following day, in UTC, and are then deleted. If the panel is stopped, they are deleted when it comes back. Without the key, a mark does not lead back to the IP.
+- Three places hold the whole database, with the key and marks of the days that were open, until someone deletes them: the `anterior-DATA` folders, after a restore, the `desfeita` folders, after undoing one, and `/opt/ugleproxy/nova.*/banco`, after an update that failed without managing to put the database back or that was interrupted, as in a power outage. Delete them once the panel is right. In the last case, first follow what the installer showed: the only good copy of the database may be there.
+- While the key exists, whoever has the database and the vault key can find out which IPv4 addresses opened each site that day, by testing them all. That means today's and yesterday's. With those two files, the IPs in the hit list, from the last 24 hours, can also be read.
+- Backup copies do not include the day's key or marks. So, after restoring a copy made today, someone already counted today may be counted again. They do include the hit list of the previous 24 hours, with the IP encrypted: in the server's 7 daily copies, those IPs last longer than the list's 24 hours, for anyone who also has the vault key.
 
-A base, de 59 MB, é baixada da DB-IP quando a imagem é construída e conferida por SHA-256. Se o download falhar, a instalação segue sem ela e o instalador avisa no fim: rode-o de novo para tentar outra vez. Se o arquivo baixado não for o esperado, a instalação para.
+The DB-IP database, 59 MB, is downloaded from DB-IP when the image is built and verified by SHA-256. If the download fails, the installation goes on without it and the installer warns you at the end: run it again to retry. If the downloaded file is not the expected one, the installation stops.
 
-[IP Geolocation by DB-IP](https://db-ip.com), sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+[IP Geolocation by DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

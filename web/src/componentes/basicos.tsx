@@ -1,6 +1,7 @@
 import { Fragment, type InputHTMLAttributes, type MouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, useEffect, useId, useRef, useState } from "react";
 import type { Causa, ErroApi } from "../api";
 import { bandeira, frase, horaMinuto } from "../formato";
+import { doServidor, t } from "../i18n";
 import { navegar } from "../rota";
 
 /** Título da tela. Recebe o foco quando a tela muda, para o leitor de tela anunciar. */
@@ -64,8 +65,8 @@ export function TextoCausa({ causa, titulo }: { causa: Causa; titulo?: string })
       <strong>{titulo ?? frase(causa.erro)}</strong> {titulo && frase(causa.erro)} {frase(causa.acao)}
       {causa.detalhe && (
         <details className="detalhe">
-          <summary>Detalhe técnico</summary>
-          <p>{causa.detalhe}</p>
+          <summary>{t("Detalhe técnico")}</summary>
+          <p>{doServidor(causa.detalhe)}</p>
         </details>
       )}
     </>
@@ -82,7 +83,7 @@ export function SemAtualizar({ erro, em }: { erro?: ErroApi; em?: Date }) {
     <div role="status">
       {erro && em && (
         <Aviso tipo="alerta">
-          <strong>{frase(erro.causa.erro)}</strong> Os dados abaixo são das {horaMinuto(em)}. Esta tela tenta de novo sozinha.
+          <strong>{frase(erro.causa.erro)}</strong> {t("Os dados abaixo são das %s. Esta tela tenta de novo sozinha.", horaMinuto(em))}
         </Aviso>
       )}
     </div>
@@ -93,9 +94,9 @@ export function SemAtualizar({ erro, em }: { erro?: ErroApi; em?: Date }) {
 export function FalhaDeCarga({ erro, tentar }: { erro: ErroApi; tentar: () => void }) {
   return (
     <div className="painel vazio" role="alert">
-      <Titulo aba="Erro">{frase(erro.causa.erro)}</Titulo>
+      <Titulo aba={t("Erro")}>{frase(erro.causa.erro)}</Titulo>
       <p className="fraco">{frase(erro.causa.acao)}</p>
-      <button type="button" className="botao" onClick={tentar}>Tentar de novo</button>
+      <button type="button" className="botao" onClick={tentar}>{t("Tentar de novo")}</button>
     </div>
   );
 }
@@ -143,15 +144,15 @@ export function BotaoCopiar({ nome, valor, alvo }: { nome: string; valor: string
   const copiar = async () => {
     try {
       await navigator.clipboard.writeText(valor);
-      setAviso("Copiado");
+      setAviso(t("Copiado"));
     } catch {
       getSelection()?.selectAllChildren(alvo.current!);
-      setAviso("Selecionado");
+      setAviso(t("Selecionado"));
     }
   };
   return (
     <>
-      <button type="button" className="botao pequeno" onClick={copiar} aria-label={`Copiar ${nome.toLowerCase()}`}>{aviso || "Copiar"}</button>
+      <button type="button" className="botao pequeno" onClick={copiar} aria-label={t("Copiar %s", nome.toLowerCase())}>{aviso || t("Copiar")}</button>
       <span className="so-leitor" role="status">{aviso && `${nome}: ${aviso.toLowerCase()}`}</span>
     </>
   );

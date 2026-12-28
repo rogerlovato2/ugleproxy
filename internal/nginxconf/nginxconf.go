@@ -48,6 +48,16 @@ func Gerar(sites []Site, o Opcoes) []byte {
 		b.WriteString(`log_format pausa escape=json
     '{"t":$msec,"h":"$server_name","m":"$request_method","p":"$caminho","s":$status,"d":$request_time,"ip":"$remote_addr","c":$da_cloudflare,"pausa":1}';
 `)
+		// Vale só o primeiro idioma do visitante. Do que ele manda, nada vai para a página.
+		fmt.Fprintf(&b, "map $http_accept_language $pagina_da_pausa {\n    default \"%s\";\n", paginaDaPausa("en", "Site paused", "This site is paused. Come back later."))
+		for _, p := range [][4]string{
+			{"pt", "pt-BR", "Site em pausa", "Este site está em pausa. Volte mais tarde."},
+			{"es", "es", "Sitio en pausa", "Este sitio está en pausa. Vuelve más tarde."},
+			{"fr", "fr", "Site en pause", "Ce site est en pause. Revenez plus tard."},
+		} {
+			fmt.Fprintf(&b, "    \"~*^%s([-,;]|$)\" \"%s\";\n", p[0], paginaDaPausa(p[1], p[2], p[3]))
+		}
+		b.WriteString("}\n")
 	}
 	// Vazias fora das faixas da Cloudflare: um site que só confia também recebe visita direta.
 	if slices.ContainsFunc(sites, func(s Site) bool { return !s.Pausado && s.Opcoes.Cloudflare != "" && seguro(s) }) {
@@ -220,7 +230,7 @@ server {
 	}
 	if s.Pausado {
 		b.WriteString("    client_max_body_size 0;\n")
-		bloco(b, "/", respostaPronta("pausa", s.Opcoes.Seguranca, `503 "`+paginaDaPausa+`"`, cabecalho{"Retry-After", "3600"}, cabecalho{"Cache-Control", "no-store"})...)
+		bloco(b, "/", respostaPronta("pausa", s.Opcoes.Seguranca, `503 "$pagina_da_pausa"`, cabecalho{"Retry-After", "3600"}, cabecalho{"Cache-Control", "no-store"})...)
 		b.WriteString("}\n")
 		return
 	}
@@ -376,10 +386,12 @@ func nomeDoPedaco(pagina string, i int) string {
 	return fmt.Sprintf("pagina_%.16x_%d", sha256.Sum256([]byte(pagina)), i)
 }
 
-// Vai entre aspas em um return: sem aspas duplas, "$" nem barra invertida.
-const paginaDaPausa = "<!doctype html><html lang='pt-BR'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Site em pausa</title>" +
-	"<style>:root{color-scheme:light dark}body{font:18px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0 16px;text-align:center}</style>" +
-	"<p>Este site está em pausa. Volte mais tarde.</p></html>"
+// paginaDaPausa vai entre aspas em um map: sem aspas duplas, "$" nem barra invertida.
+func paginaDaPausa(lang, titulo, texto string) string {
+	return "<!doctype html><html lang='" + lang + "'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>" + titulo + "</title>" +
+		"<style>:root{color-scheme:light dark}body{font:18px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0 16px;text-align:center}</style>" +
+		"<p>" + texto + "</p></html>"
+}
 
 func paginaFixa(o site.Opcoes) []string {
 	var texto strings.Builder

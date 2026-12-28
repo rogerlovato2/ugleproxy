@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import type { Celular } from "../api";
 import { useEnvio } from "../ganchos";
+import { t } from "../i18n";
 import { AvisoErro, BotaoCopiar, Campo, campoDe, Copiar } from "./basicos";
 
 /** Sempre escuro sobre claro, com 4 quadrados de margem: é o que os leitores de QR esperam. */
@@ -8,7 +9,7 @@ export function Qr({ linhas }: { linhas: string[] }) {
   const lado = linhas.length + 8;
   const desenho = linhas.flatMap((linha, y) => [...linha.matchAll(/1+/g)].map((m) => `M${m.index + 4} ${y + 4}h${m[0].length}v1h-${m[0].length}z`)).join("");
   return (
-    <svg className="qr" viewBox={`0 0 ${lado} ${lado}`} shapeRendering="crispEdges" role="img" aria-label="QR para ler com o celular. A chave escrita ao lado faz o mesmo.">
+    <svg className="qr" viewBox={`0 0 ${lado} ${lado}`} shapeRendering="crispEdges" role="img" aria-label={t("QR para ler com o celular. A chave escrita ao lado faz o mesmo.")}>
       <path d={desenho} />
     </svg>
   );
@@ -19,7 +20,7 @@ export function CodigosDeRecuperacao({ codigos }: { codigos: string[] }) {
   return (
     <div className="recuperacao">
       <ul ref={lista}>{codigos.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
-      <BotaoCopiar nome="Códigos de recuperação" valor={codigos.join("\n")} alvo={lista} />
+      <BotaoCopiar nome={t("Códigos de recuperação")} valor={codigos.join("\n")} alvo={lista} />
     </div>
   );
 }
@@ -32,7 +33,7 @@ export function LerQr({ celular, voltar, confirmar, depois }: { celular: Celular
     e.preventDefault();
     if (ocupado) return;
     const campo = campoDe(e.currentTarget, "codigo");
-    setFalta(campo.value.trim() ? "" : "Digite o código.");
+    setFalta(campo.value.trim() ? "" : t("Digite o código."));
     if (!campo.value.trim()) return campo.focus();
     void enviar(async () => {
       try {
@@ -45,17 +46,17 @@ export function LerQr({ celular, voltar, confirmar, depois }: { celular: Celular
   };
   return (
     <>
-      <p className="abertura">Abra um aplicativo de códigos (o Google Authenticator serve) e aponte para o desenho. Se não der, digite a conta e a chave.</p>
+      <p className="abertura">{t("Abra um aplicativo de códigos (o Google Authenticator serve) e aponte para o desenho. Se não der, digite a conta e a chave.")}</p>
       <div className="celular">
         <Qr linhas={celular.qr} />
-        <dl><Copiar nome="Conta" valor={celular.conta} /><Copiar nome="Chave" valor={celular.segredo} /></dl>
+        <dl><Copiar nome={t("Conta")} valor={celular.conta} /><Copiar nome={t("Chave")} valor={celular.segredo} /></dl>
       </div>
       <form onSubmit={mandar} noValidate>
-        <Campo rotulo="Código" name="codigo" autoComplete="one-time-code" inputMode="numeric" erro={falta} dica="Os 6 números que o aplicativo mostra para o ugleproxy." />
+        <Campo rotulo={t("Código")} name="codigo" autoComplete="one-time-code" inputMode="numeric" erro={falta} dica={t("Os 6 números que o aplicativo mostra para o ugleproxy.")} />
         <AvisoErro erro={erro} />
         <div className="rodape">
           {voltar(ocupado)}
-          <button className="botao forte" aria-disabled={ocupado}>{ocupado ? "Conferindo" : "Confirmar"}</button>
+          <button className="botao forte" aria-disabled={ocupado}>{ocupado ? t("Conferindo") : t("Confirmar")}</button>
         </div>
       </form>
     </>

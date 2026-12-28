@@ -3,7 +3,8 @@ import { ErroApi, type Conta, type Inicio, pedir, type Trancado } from "./api";
 import { type Link, tomarLink } from "./codigo";
 import { AdicionarSite, type Rascunho } from "./componentes/AdicionarSite";
 import { Aviso, FalhaDeCarga, TextoCausa } from "./componentes/basicos";
-import { Logo, Menu, Temas } from "./componentes/Menu";
+import { Idiomas, Logo, Menu, Temas } from "./componentes/Menu";
+import { t, useIdioma } from "./i18n";
 import { navegar, podeAbrir, telaDe, useCaminho } from "./rota";
 import { Certificados } from "./telas/Certificados";
 import { Configuracoes, SemAcesso } from "./telas/Configuracoes";
@@ -19,6 +20,7 @@ const VAZIO: Rascunho = { endereco: "", destino: "" };
 const SEM_LINK: Link = { codigo: "", convite: "", cortado: false };
 
 export function App({ linkInicial }: { linkInicial: Link }) {
+  useIdioma(); // Troca de idioma re-renderiza o painel inteiro.
   const [inicio, setInicio] = useState<Inicio | null>(null);
   const [conta, setConta] = useState<Conta | null>(null);
   const [erro, setErro] = useState<ErroApi | null>(null);
@@ -126,7 +128,7 @@ export function App({ linkInicial }: { linkInicial: Link }) {
   if (link.cortado) return <Fora><ConviteCortado desistir={() => setLink(SEM_LINK)} /></Fora>;
   // Com o painel aberto, uma releitura que falha não tira da tela o que a pessoa está vendo.
   if (erro && !(conta && inicio)) return <Fora><FalhaDeCarga erro={erro} tentar={carregar} /></Fora>;
-  if (!inicio) return <main className="abrindo"><p className="so-leitor" role="status">Abrindo o painel</p></main>;
+  if (!inicio) return <main className="abrindo"><p className="so-leitor" role="status">{t("Abrindo o painel")}</p></main>;
   if (!conta) {
     // Com o administrador sem senha, as outras pessoas continuam entrando: só o código leva ao primeiro acesso.
     const primeiro = inicio.falta_senha && (link.codigo || !inicio.entrada);
@@ -150,8 +152,8 @@ export function App({ linkInicial }: { linkInicial: Link }) {
     <div className="app">
       <Menu conta={conta} tela={tela} sair={sair} />
       <main>
-        <div role="alert">{naoSaiu && <Aviso tipo="erro"><strong>Você ainda não saiu.</strong> <TextoCausa causa={naoSaiu.causa} /></Aviso>}</div>
-        <div role="alert">{erro && <Aviso tipo="alerta"><strong>Esta tela pode estar com os seus dados antigos.</strong> <TextoCausa causa={erro.causa} /> <button type="button" className="link" onClick={carregar}>Tentar de novo</button></Aviso>}</div>
+        <div role="alert">{naoSaiu && <Aviso tipo="erro"><strong>{t("Você ainda não saiu.")}</strong> <TextoCausa causa={naoSaiu.causa} /></Aviso>}</div>
+        <div role="alert">{erro && <Aviso tipo="alerta"><strong>{t("Esta tela pode estar com os seus dados antigos.")}</strong> <TextoCausa causa={erro.causa} /> <button type="button" className="link" onClick={carregar}>{t("Tentar de novo")}</button></Aviso>}</div>
         {telas[tela]()}
       </main>
       {adicionando && papel !== "leitura" && <AdicionarSite admin={admin} rascunho={rascunho} mudar={setRascunho} publicado={publicado} fechar={() => setAdicionando(false)} />}
@@ -162,7 +164,7 @@ export function App({ linkInicial }: { linkInicial: Link }) {
 /** Telas de quem ainda não entrou. */
 const Fora = ({ children }: { children: ReactNode }) => (
   <div className="fora">
-    <header><Logo /><Temas /></header>
+    <header><Logo /><div className="ajustes"><Idiomas /><Temas /></div></header>
     <main>{children}</main>
   </div>
 );

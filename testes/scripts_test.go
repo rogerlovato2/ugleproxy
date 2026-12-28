@@ -44,6 +44,11 @@ func montarServidor(t *testing.T) *servidorFalso {
 	texto := strings.ReplaceAll(string(original), "PASTA=/opt/ugleproxy\n", "PASTA='"+s.pasta+"'\n")
 	texto = strings.ReplaceAll(texto, "/dev/tty", raiz+"/terminal")
 	s.gravar(s.script, texto)
+	traducoes, err := os.ReadFile("../idiomas.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.gravar(filepath.Join(s.pasta, "idiomas.sh"), string(traducoes))
 	s.gravar(filepath.Join(raiz, "terminal"), "do terminal")
 	s.gravar(filepath.Join(s.pasta, "compose.yaml"), "")
 	s.gravar(filepath.Join(s.bin, "docker"), dockerFalso)
@@ -63,7 +68,7 @@ func (s *servidorFalso) rodar(entrada string, env []string, args ...string) (sai
 	s.t.Helper()
 	os.Remove(s.anotadas)
 	c := exec.Command("bash", append([]string{s.script}, args...)...)
-	c.Env = append(os.Environ(), "PATH="+s.bin+":"+os.Getenv("PATH"), "RAIZ="+s.raiz)
+	c.Env = append(os.Environ(), "PATH="+s.bin+":"+os.Getenv("PATH"), "RAIZ="+s.raiz, "IDIOMA=pt")
 	c.Env = append(c.Env, env...)
 	c.Stdin = strings.NewReader(entrada)
 	b, err := c.CombinedOutput()
@@ -90,7 +95,7 @@ func TestRestaurarSh(t *testing.T) {
 	if falhou || parou < 0 || rodou < parou || subiu < rodou {
 		t.Fatalf("veio %v\n%s", chamadas, saida)
 	}
-	for _, trecho := range []string{"--rm", "-it", "--network none", "--read-only", "--cap-drop ALL", "--cap-add CHOWN", "--cap-add DAC_OVERRIDE", "no-new-privileges", "--pull never", "ugleproxy_dados:/dados", "ugleproxy_conf:/conf", s.pasta + "/segredos:/segredos", copia + ":/copia:ro", "ugleproxy-painel:bbb restaurar /copia"} {
+	for _, trecho := range []string{"--rm", "-it", "--network none", "--read-only", "--cap-drop ALL", "--cap-add CHOWN", "--cap-add DAC_OVERRIDE", "no-new-privileges", "--pull never", "ugleproxy_dados:/dados", "ugleproxy_conf:/conf", s.pasta + "/segredos:/segredos", copia + ":/copia:ro", "-e IDIOMA=pt", "ugleproxy-painel:bbb restaurar /copia"} {
 		if !strings.Contains(chamadas[rodou], trecho) {
 			t.Errorf("falta %q em %s", trecho, chamadas[rodou])
 		}
@@ -143,6 +148,12 @@ func TestRestaurarSh(t *testing.T) {
 			t.Errorf("%s: veio %v\n%s", nome, chamadas, saida)
 		}
 	}
+	// Sem o idiomas.sh da instalação, o script fala inglês e não carrega o que estiver ao lado dele.
+	os.Remove(filepath.Join(s.pasta, "idiomas.sh"))
+	s.gravar(filepath.Join(s.raiz, "idiomas.sh"), "echo PLANTADO")
+	if saida, _, falhou := s.rodar("", nil, copia+"x"); !falhou || strings.Contains(saida, "PLANTADO") || !strings.Contains(saida, "The restore did not start: the file "+copia+"x does not exist.\nCheck the path.") {
+		t.Errorf("sem idiomas.sh: veio %s", saida)
+	}
 	os.Remove(filepath.Join(s.pasta, "compose.yaml"))
 	if saida, _, falhou := s.rodar("", nil, copia); !falhou || !strings.Contains(saida, "instalar.sh") {
 		t.Errorf("sem instalação: veio %s", saida)
@@ -151,6 +162,9 @@ func TestRestaurarSh(t *testing.T) {
 		t.Errorf("sobrou %v", sobras)
 	}
 }
+
+// traducoes vem depois de PASTA no roteiro de um teste que compara texto.
+const traducoes = "IDIOMA=pt\n. ../idiomas.sh\n"
 
 // funcao tira de instalar.sh uma função, para rodar só ela.
 func funcao(t *testing.T, nome string) string {
@@ -194,7 +208,7 @@ func TestInstaladorParaComRestauracaoPelaMetade(t *testing.T) {
 	f := funcao(t, "conferir_restauracao")
 	volume := t.TempDir()
 	rodar := func() (string, error) {
-		c := exec.Command("bash", "-c", "set -euo pipefail\nPASTA=/opt/ugleproxy\nparar() { echo \"$1 $2\"; exit 1; }\ndocker() { [ -n \"$VOLUME\" ] && echo \"$VOLUME\"; }\n"+f+"\nconferir_restauracao")
+		c := exec.Command("bash", "-c", "set -euo pipefail\nPASTA=/opt/ugleproxy\n"+traducoes+"parar() { echo \"$1 $2\"; exit 1; }\ndocker() { [ -n \"$VOLUME\" ] && echo \"$VOLUME\"; }\n"+f+"\nconferir_restauracao")
 		c.Env = append(os.Environ(), "VOLUME="+volume)
 		b, err := c.CombinedOutput()
 		return string(b), err
@@ -226,9 +240,9 @@ func TestInstaladorDizOUsuarioNaAtualizacao(t *testing.T) {
 		"instalação sem terminal":  {"false", "", "", false},
 		"atualização sem senha":    {"true", "/v", "q3v0nTzL2xY8bWm4KcR1Dg", false},
 	} {
-		roteiro := "set -euo pipefail\nPASTA=/opt/ugleproxy PORTA_PAINEL=9443 invalida_antes=\n[ -z \"$VOLUME\" ] || volume=$VOLUME\n" +
+		roteiro := "set -euo pipefail\nPASTA=/opt/ugleproxy PORTA_PAINEL=9443 invalida_antes=\n[ -z \"$VOLUME\" ] || volume=$VOLUME\n" + traducoes +
 			"ip() { echo '2: eth0 inet 192.168.0.5/24'; }\ninvalida() { :; }\nparar() { echo \"$1\"; exit 1; }\n" +
-			"docker() { case \"$*\" in *' codigo') echo \"$CODIGO\" ;; esac; }\n" +
+			"docker() { case \"$*\" in *'-e IDIOMA=pt painel ugleproxy codigo') echo \"$CODIGO\" ;; esac; }\n" +
 			strings.Replace(f, "[ ! -t 1 ]", "! "+c.terminal, 1) + "\nmostrar_link"
 		cmd := exec.Command("bash", "-c", roteiro)
 		cmd.Env = append(os.Environ(), "VOLUME="+c.volume, "CODIGO="+c.codigo)
@@ -339,6 +353,95 @@ exit 0
 		// Depois de solto atende o próximo, e uma prisão nova avisa de novo.
 		if !strings.Contains(solto, "atendeu dois") || strings.Contains(solto, "SOBROU") || strings.Count(solto, c.aviso) != 1 {
 			t.Errorf("%s, solto:\n%s", nome, saida)
+		}
+	}
+}
+
+var mensagem = regexp.MustCompile(`(?:^|[\s(])t '([^']*)'`)
+
+func TestIdiomasTraduzemTodasAsMensagens(t *testing.T) {
+	for script, tabela := range map[string]string{"instalar.sh": "idiomas.sh", "restaurar.sh": "idiomas.sh", "setup.sh": "setup.sh"} {
+		b, err := os.ReadFile("../" + script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Um formato em aspas duplas poderia levar um valor de fora para o printf.
+		if regexp.MustCompile(`(?m)(?:^|[\s(])t ["$]`).Match(b) {
+			t.Errorf("%s: mensagem que não está em aspas simples", script)
+		}
+		vistas := mensagem.FindAllStringSubmatch(string(b), -1)
+		if len(vistas) < 10 {
+			t.Fatalf("%s: só achei %d mensagens", script, len(vistas))
+		}
+		for _, m := range vistas {
+			roteiro := "set -euo pipefail\neval \"$(sed -n '/^traduzir() {/,/^}/p' ../" + tabela + ")\"\npt= es= fr=\ntraduzir \"$1\"\nprintf '%s\\0' \"$pt\" \"$es\" \"$fr\""
+			saida, err := exec.Command("bash", "-c", roteiro, "bash", m[1]).Output()
+			partes := strings.Split(string(saida), "\x00")
+			if err != nil || len(partes) != 4 {
+				t.Fatalf("%s: %q: %v %q", script, m[1], err, saida)
+			}
+			for n, idioma := range []string{"pt", "es", "fr"} {
+				if partes[n] == "" || strings.Count(partes[n], "%s") != strings.Count(m[1], "%s") || strings.Count(partes[n], "%") != strings.Count(partes[n], "%s") {
+					t.Errorf("%s, %s: %q virou %q", script, idioma, m[1], partes[n])
+				}
+			}
+		}
+	}
+}
+
+func TestIdiomaEscolhido(t *testing.T) {
+	for nome, c := range map[string]struct {
+		env          []string
+		arquivo      string
+		quero, setup string // setup.sh não lê o .env
+	}{
+		"nada":                 {nil, "", "en", "en"},
+		"variável":             {[]string{"IDIOMA=fr", "LANG=pt_BR.UTF-8"}, "IDIOMA=es\n", "fr", "fr"},
+		"arquivo":              {[]string{"LANG=pt_BR.UTF-8"}, "PORTA_HTTP=80\nIDIOMA=es\n", "es", "pt"},
+		"sistema":              {[]string{"LANG=pt_BR.UTF-8"}, "PORTA_HTTP=80\n", "pt", "pt"},
+		"LC_ALL antes de LANG": {[]string{"LC_ALL=es_ES.UTF-8", "LANG=pt_BR.UTF-8"}, "", "es", "es"},
+		"sistema sem tradução": {[]string{"LANG=de_DE.UTF-8"}, "", "en", "en"},
+		"variável hostil":      {[]string{"IDIOMA=pt$(id)%s;x", "LANG=pt_BR.UTF-8"}, "IDIOMA=es\n", "en", "en"},
+		"arquivo hostil":       {nil, "IDIOMA=$(id)\n", "en", "en"},
+	} {
+		pasta := t.TempDir()
+		if c.arquivo != "" {
+			os.WriteFile(filepath.Join(pasta, ".env"), []byte(c.arquivo), 0o600)
+		}
+		for roteiro, quero := range map[string]string{
+			". ../idiomas.sh": c.quero,
+			"eval \"$(sed -n '/^escolher_idioma() {/,/^}/p' ../setup.sh)\"; escolher_idioma": c.setup,
+		} {
+			cmd := exec.Command("bash", "-c", "set -euo pipefail\n"+roteiro+"\necho \"$idioma\"")
+			cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "PASTA=" + pasta}, c.env...)
+			if veio, err := cmd.CombinedOutput(); err != nil || string(veio) != quero+"\n" {
+				t.Errorf("%s, %s: veio %q, %v", nome, roteiro, veio, err)
+			}
+		}
+	}
+}
+
+func TestInstaladorGravaOIdiomaSemMexerNoResto(t *testing.T) {
+	f := funcao(t, "gravar_idioma")
+	for nome, c := range map[string]struct{ pedido, antes, depois string }{
+		"falta":              {"", "# x\nPORTA_HTTP=80", "# x\nPORTA_HTTP=80\nIDIOMA=fr\n"},
+		"já existe":          {"", "IDIOMA=es\nA=1\n", "IDIOMA=es\nA=1\n"},
+		"pedido":             {"pt", "IDIOMA=es\nA=a\\b&c\n", "IDIOMA=pt\nA=a\\b&c\n"},
+		"pedido não valendo": {"x;id", "IDIOMA=es\nA=1\n", "IDIOMA=en\nA=1\n"},
+	} {
+		pasta := t.TempDir()
+		arquivo := filepath.Join(pasta, ".env")
+		os.WriteFile(arquivo, []byte(c.antes), 0o600)
+		cmd := exec.Command("bash", "-c", "set -euo pipefail\n. ../idiomas.sh\ntraducoes=idiomas.sh\n"+f+"\ngravar_idioma")
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "PASTA=" + pasta, "IDIOMA=" + c.pedido, "LANG=fr_FR.UTF-8"}
+		saida, err := cmd.CombinedOutput()
+		depois, _ := os.ReadFile(arquivo)
+		modo, _ := os.Stat(arquivo)
+		if err != nil || string(depois) != c.depois || modo.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %s\n%q", nome, err, saida, depois)
+		}
+		if sobras, _ := os.ReadDir(pasta); len(sobras) != 1 {
+			t.Errorf("%s: sobrou %v", nome, sobras)
 		}
 	}
 }

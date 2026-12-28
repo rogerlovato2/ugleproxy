@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import type { ErroApi } from "../api";
 import { faltaNaSenha } from "../formato";
+import { t } from "../i18n";
 import { AvisoErro, Campo } from "./basicos";
 
 type Dados = { nome: string; usuario: string; senha: string };
@@ -19,10 +20,10 @@ export function FormAcesso({ comNome, usuario: sugerido, botao, esperando, volta
     const valor = (nome: string) => (campos.namedItem(nome) as HTMLInputElement | null)?.value ?? "";
     const [nome, usuario, senha] = [valor("nome"), valor("usuario"), valor("senha")];
     const curta = faltaNaSenha(senha);
-    const novos = comNome && !nome.trim() ? { nome: "Digite seu nome." }
-      : [...usuario.trim()].length < 3 ? { usuario: "Escolha um usuário com 3 caracteres ou mais." }
+    const novos = comNome && !nome.trim() ? { nome: t("Digite seu nome.") }
+      : [...usuario.trim()].length < 3 ? { usuario: t("Escolha um usuário com 3 caracteres ou mais.") }
       : curta ? { senha: curta }
-      : valor("outra") !== senha ? { outra: "As duas senhas estão diferentes." } : {};
+      : valor("outra") !== senha ? { outra: t("As duas senhas estão diferentes.") } : {};
     setErros(novos);
     setErro(null);
     const primeiro = Object.keys(novos)[0];
@@ -38,10 +39,10 @@ export function FormAcesso({ comNome, usuario: sugerido, botao, esperando, volta
 
   return (
     <form onSubmit={criar} noValidate>
-      {comNome && <Campo rotulo="Seu nome" name="nome" autoComplete="name" autoCapitalize="words" erro={erros.nome} />}
-      <Campo rotulo="Usuário" name="usuario" autoComplete="username" defaultValue={sugerido} erro={erros.usuario} dica="Pode ser seu email. Você o digita para entrar." />
-      <Campo rotulo="Crie uma senha" name="senha" type="password" autoComplete="new-password" erro={erros.senha} dica="Pelo menos 12 caracteres. Uma frase comprida é fácil de lembrar." />
-      <Campo rotulo="Repita a senha" name="outra" type="password" autoComplete="new-password" erro={erros.outra} />
+      {comNome && <Campo rotulo={t("Seu nome")} name="nome" autoComplete="name" autoCapitalize="words" erro={erros.nome} />}
+      <Campo rotulo={t("Usuário")} name="usuario" autoComplete="username" defaultValue={sugerido} erro={erros.usuario} dica={t("Pode ser seu email. Você o digita para entrar.")} />
+      <Campo rotulo={t("Crie uma senha")} name="senha" type="password" autoComplete="new-password" erro={erros.senha} dica={t("Pelo menos 12 caracteres. Uma frase comprida é fácil de lembrar.")} />
+      <Campo rotulo={t("Repita a senha")} name="outra" type="password" autoComplete="new-password" erro={erros.outra} />
       <AvisoErro erro={erro} />
       <div className="rodape">{voltar}<button className="botao forte" aria-disabled={ocupado}>{ocupado ? esperando : botao}</button></div>
     </form>

@@ -5,11 +5,12 @@ import { FalhaDeCarga, Titulo } from "../componentes/basicos";
 import { CodigosDeRecuperacao, LerQr } from "../componentes/Celular";
 import { frase } from "../formato";
 import { useAvisoAoSair, useNaTela } from "../ganchos";
+import { t } from "../i18n";
 
 const PODE = {
-  administrador: "cuida de tudo: sites, pessoas e certificados",
-  gestor: "adiciona e muda os sites liberados para você",
-  leitura: "acompanha os hits, sem mudar nada",
+  administrador: () => t("cuida de tudo: sites, pessoas e certificados"),
+  gestor: () => t("adiciona e muda os sites liberados para você"),
+  leitura: () => t("acompanha os hits, sem mudar nada"),
 };
 
 /** Do link de convite até a conta pronta. O código do convite e os segredos só vivem nesta tela. */
@@ -31,19 +32,19 @@ export function Convite({ convite, desistir, pronto }: { convite: string; desist
   if (codigos) {
     return (
       <div className="assistente">
-        <Titulo aba="Convite">Guarde estes códigos</Titulo>
-        <p className="abertura">Se ficar sem o celular, use um deles para entrar. Cada um vale uma vez e eles só aparecem agora.</p>
+        <Titulo aba={t("Convite")}>{t("Guarde estes códigos")}</Titulo>
+        <p className="abertura">{t("Se ficar sem o celular, use um deles para entrar. Cada um vale uma vez e eles só aparecem agora.")}</p>
         <CodigosDeRecuperacao codigos={codigos} />
-        <div className="rodape"><button type="button" className="botao forte" onClick={pronto}>Guardei</button></div>
+        <div className="rodape"><button type="button" className="botao forte" onClick={pronto}>{t("Guardei")}</button></div>
       </div>
     );
   }
   if (erro?.status === 404) {
-    return <SemConvite titulo="Este convite não vale mais" desistir={desistir}>{frase(erro.causa.acao)}</SemConvite>;
+    return <SemConvite titulo={t("Este convite não vale mais")} desistir={desistir}>{frase(erro.causa.acao)}</SemConvite>;
   }
   if (!convidado) {
     if (erro) return <FalhaDeCarga erro={erro} tentar={() => { setErro(null); setVez(vez + 1); }} />;
-    return <div className="abrindo" role="status"><span className="so-leitor">Conferindo o convite</span></div>;
+    return <div className="abrindo" role="status"><span className="so-leitor">{t("Conferindo o convite")}</span></div>;
   }
   if (celular) {
     return (
@@ -56,9 +57,9 @@ export function Convite({ convite, desistir, pronto }: { convite: string; desist
   }
   return (
     <div className="assistente">
-      <Titulo aba="Convite">Olá, {convidado.nome}</Titulo>
-      <p className="abertura">Escolha como você vai entrar no ugleproxy. Seu papel é {PAPEIS[convidado.papel]}: {PODE[convidado.papel]}.</p>
-      <FormAcesso usuario={convidado.usuario} botao="Continuar" esperando="Salvando" inicial={erro} enviar={async ({ usuario, senha }) => {
+      <Titulo aba={t("Convite")}>{t("Olá, %s", convidado.nome)}</Titulo>
+      <p className="abertura">{t("Escolha como você vai entrar no ugleproxy. Seu papel é %s: %s.", t(PAPEIS[convidado.papel]), PODE[convidado.papel]())}</p>
+      <FormAcesso usuario={convidado.usuario} botao={t("Continuar")} esperando={t("Salvando")} inicial={erro} enviar={async ({ usuario, senha }) => {
         try {
           const c = await pedir<Celular>("POST", "/api/convite/aceitar", { convite, usuario, senha });
           setConvidado({ ...convidado, usuario });
@@ -74,14 +75,14 @@ export function Convite({ convite, desistir, pronto }: { convite: string; desist
 
 const SemConvite = ({ titulo, children, desistir }: { titulo: string; children: ReactNode; desistir: () => void }) => (
   <div className="assistente">
-    <Titulo aba="Convite">{titulo}</Titulo>
+    <Titulo aba={t("Convite")}>{titulo}</Titulo>
     <p className="abertura">{children}</p>
-    <div className="rodape"><button type="button" className="botao" onClick={desistir}>Ir para a entrada</button></div>
+    <div className="rodape"><button type="button" className="botao" onClick={desistir}>{t("Ir para a entrada")}</button></div>
   </div>
 );
 
 export const ConviteCortado = ({ desistir }: { desistir: () => void }) => (
-  <SemConvite titulo="O link do convite está incompleto" desistir={desistir}>Copie o link inteiro da mensagem e abra de novo. Se continuar assim, peça outro a um administrador do painel.</SemConvite>
+  <SemConvite titulo={t("O link do convite está incompleto")} desistir={desistir}>{t("Copie o link inteiro da mensagem e abra de novo. Se continuar assim, peça outro a um administrador do painel.")}</SemConvite>
 );
 
 type Confirmacao = { convite: string; celular: Celular; pronto: (codigos: string[]) => void; recusado: (e: ErroApi) => void; voltar: () => void };
@@ -92,8 +93,8 @@ function Confirmar({ convite, celular, pronto, recusado, voltar }: Confirmacao) 
   useAvisoAoSair(() => pedindo.current);
   return (
     <div className="assistente">
-      <Titulo aba="Convite">Ligue o código no celular</Titulo>
-      <LerQr celular={celular} voltar={(ocupado) => <button type="button" className="botao" aria-disabled={ocupado} onClick={() => !ocupado && voltar()}>Voltar</button>} depois={pronto} confirmar={async (codigo) => {
+      <Titulo aba={t("Convite")}>{t("Ligue o código no celular")}</Titulo>
+      <LerQr celular={celular} voltar={(ocupado) => <button type="button" className="botao" aria-disabled={ocupado} onClick={() => !ocupado && voltar()}>{t("Voltar")}</button>} depois={pronto} confirmar={async (codigo) => {
         pedindo.current = true;
         try {
           return (await pedir<{ recuperacao: string[] }>("POST", "/api/convite/confirmar", { convite, codigo })).recuperacao;

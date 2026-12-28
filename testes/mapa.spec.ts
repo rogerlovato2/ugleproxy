@@ -124,7 +124,7 @@ test.describe("mapa", () => {
     await expect(periodo.locator("option")).toHaveText(["30 dias", "60 dias", "90 dias", "120 dias", "6 meses", "1 ano"]);
     api.pedidos = [];
     await periodo.selectOption("1 ano");
-    await expect(cartao(page)).toContainText("Visitantes no último ano. Cada endereço conta uma vez por dia em cada site.");
+    await expect(cartao(page)).toContainText("Visitantes únicos por dia no último ano. Cada endereço conta uma vez por dia em cada site.");
     await expect.poll(() => api.pedidos.filter((p) => p.rota === "GET /api/mapa").map((p) => p.busca)).toEqual(expect.arrayContaining(["?dias=365&pais=BR", "?dias=365&pais=BR&estado=Santa+Catarina"]));
     await expect(trilha(page).locator("[aria-current]")).toHaveText("Santa Catarina");
     await expect(periodo).toHaveValue("365");

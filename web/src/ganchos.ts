@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { avisarSessaoTerminou, ErroApi, pedir } from "./api";
 import { frase, interpretarLembrado } from "./formato";
+import { t } from "./i18n";
 
 /** de: o caminho que deu os dados. Depois de trocar de caminho, eles são do anterior até a resposta chegar. */
 export type Consulta<T> = { dados?: T; de?: string; erro?: ErroApi; em?: Date; recarregar: () => void };
@@ -81,7 +82,7 @@ export function useFluxo(caminho: string | null, eventos: string[], aoReceber: (
       fluxo.close();
     };
   }, [caminho, nomes]);
-  return { estado, queda: estado === "caido" ? recusa || "Sem contato com o painel. Reconectando." : "" };
+  return { estado, queda: estado === "caido" ? recusa || t("Sem contato com o painel. Reconectando.") : "" };
 }
 
 /** Diz se a lista passou da altura dela: quem rola precisa receber o foco. */

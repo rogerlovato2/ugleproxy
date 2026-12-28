@@ -769,7 +769,7 @@ test.describe("painel", () => {
     await page.goto("/sites");
     await expect(titulo(page)).toBeFocused();
     const nomes: string[] = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 11; i++) {
       await page.keyboard.press("Shift+Tab");
       const { nome, contorno } = await page.evaluate(() => {
         const e = document.activeElement!;
@@ -778,7 +778,7 @@ test.describe("painel", () => {
       expect(contorno).toBe("solid");
       nomes.unshift(nome);
     }
-    const temas = ["Tema claro", "Tema escuro", "Igual ao computador"];
+    const temas = ["Idioma", "Tema claro", "Tema escuro", "Igual ao computador"];
     const telas = ["Painel", "Sites", "Tráfego", "Usuários", "Certificados", "Configurações"];
     expect(nomes).toEqual(info.project.name.startsWith("celular") ? [...temas, "Sair", ...telas] : [...telas, "Sair", ...temas]);
     await expect(page.getByRole("link", { name: "Sites" })).toHaveAttribute("aria-current", "page");

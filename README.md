@@ -1,29 +1,39 @@
 # ugleproxy
 
-Publica sites com HTTPS e mostra os hits ao vivo, por telas. Cada pedido que chega a um site é um hit. São dois contêineres: `proxy`, com o nginx, e `painel`. Com o painel parado, os sites continuam no ar.
+Publishes sites over HTTPS and shows their hits live in a web panel, in English, Portuguese, Spanish and French. Every request that reaches a site is a hit. It runs two containers: `proxy`, with nginx, and `painel`, the panel. With the panel stopped, the sites stay up.
 
-## Instalar
+## Install
 
-Precisa de um servidor amd64 com Ubuntu 24.04 ou Debian 13: reserve 2 GB de memória e 10 GB de disco. No servidor, como root:
+You need an amd64 server with Ubuntu 24.04 or Debian 13: set aside 2 GB of memory and 10 GB of disk. On the server, as root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rogerlovato2/ugleproxy/main/setup.sh | bash
 ```
 
-O script baixa o projeto, instala o Docker se faltar, constrói as imagens e no fim mostra o link do painel, na porta 9443, para criar a senha. O navegador avisa que a conexão não é particular porque o certificado é do próprio painel: escolha "Avançado" e continue. O painel só atende a rede privada ou a VPN.
+The script downloads the project, installs Docker if it is missing, builds the images and, at the end, shows the panel link, on port 9443, to create the password. The browser warns that the connection is not private because the certificate is the panel's own: choose "Advanced" and continue. The panel only answers on a private network or a VPN.
 
-Rodar o mesmo comando de novo atualiza o ugleproxy e preserva a senha, os sites e a chave do cofre.
+Running the same command again updates ugleproxy and keeps the password, the sites and the vault key.
 
-No roteador, mande a porta 80 da internet para a 8080 do servidor e a 443 para a 8443. **Nunca abra a 9443 para a internet.**
+On your router, forward port 80 from the internet to 8080 on the server and 443 to 8443. **Never open 9443 to the internet.**
 
-Perdeu o link do painel? Enquanto não houver senha, crie outro no servidor:
+Lost the panel link? While there is still no password, create another one on the server:
 
 ```bash
 cd /opt/ugleproxy && docker compose exec painel ugleproxy codigo
 ```
 
-As portas ficam em `/opt/ugleproxy/.env`. Depois de mudar, rode o instalador de novo com `/root/ugleproxy/instalar.sh`.
+The ports live in `/opt/ugleproxy/.env`. After changing them, run the installer again with `/root/ugleproxy/instalar.sh`.
+
+## Language
+
+The panel follows the browser language and has a selector next to the theme. Any other language gets English. The installer and the terminal commands follow the server language. To choose one, use `pt`, `en`, `es` or `fr`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rogerlovato2/ugleproxy/main/setup.sh | IDIOMA=es bash
+```
+
+The choice is saved as `IDIOMA` in `/opt/ugleproxy/.env`.
 
 ## Manual
 
-Passar para certificados de verdade, certificados próprios, balanceamento de carga, pausar sites, opções avançadas, importar vários sites, redefinir a senha, quem pode abrir o painel, cópias de segurança e a localização dos hits: veja [docs/manual.md](docs/manual.md).
+Switching to real certificates, your own certificates, load balancing, pausing sites, advanced options, importing many sites at once, resetting the password, who can open the panel, backups and hit location: see [docs/manual.md](docs/manual.md).

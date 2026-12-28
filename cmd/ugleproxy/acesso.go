@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"ugleproxy/internal/dados"
+	"ugleproxy/internal/idioma"
 	"ugleproxy/internal/rede"
 )
 
@@ -55,10 +56,10 @@ func mostrarAcesso(ctx context.Context, db *dados.DB, saida io.Writer) error {
 		return err
 	}
 	if len(atual.Itens) == 0 {
-		_, err = fmt.Fprintln(saida, liberado)
+		_, err = fmt.Fprintln(saida, idioma.T(liberado))
 		return err
 	}
-	fmt.Fprintln(saida, "Só abrem o painel, além do servidor em https://127.0.0.1:9443:")
+	fmt.Fprintln(saida, idioma.T("Só abrem o painel, além do servidor em https://127.0.0.1:9443:"))
 	for _, i := range atual.Itens {
 		fmt.Fprintln(saida, strings.TrimRight(fmt.Sprintf("  %-18s  %s", i.Rede, i.Descricao), " "))
 	}
@@ -77,15 +78,15 @@ func adicionarAcesso(ctx context.Context, db *dados.DB, saida io.Writer, novo re
 	}
 	novo = lida.Itens[0]
 	if slices.ContainsFunc(atual.Itens, func(i rede.Item) bool { return i.Rede == novo.Rede }) {
-		_, err = fmt.Fprintf(saida, "%s já estava na lista. Nada mudou.\n", novo.Rede)
+		_, err = fmt.Fprintln(saida, idioma.T("%s já estava na lista. Nada mudou.", novo.Rede))
 		return err
 	}
 	if _, err := db.SalvarRedes(ctx, atual.Versao, append(atual.Itens, novo)); err != nil {
 		return err
 	}
-	fmt.Fprintf(saida, "%s entrou na lista. %s\n", novo.Rede, quandoVale)
+	fmt.Fprintln(saida, idioma.T("%s entrou na lista.", novo.Rede), idioma.T(quandoVale))
 	if len(atual.Itens) == 0 {
-		fmt.Fprintf(saida, "ATENÇÃO: a lista estava vazia. A partir de agora, só %s abre o painel. No servidor, ele continua abrindo em https://127.0.0.1:9443.\n", novo.Rede)
+		fmt.Fprintln(saida, idioma.T("ATENÇÃO: a lista estava vazia. A partir de agora, só %s abre o painel. No servidor, ele continua abrindo em https://127.0.0.1:9443.", novo.Rede))
 	}
 	return nil
 }
@@ -107,9 +108,9 @@ func removerAcesso(ctx context.Context, db *dados.DB, saida io.Writer, texto str
 	if _, err := db.SalvarRedes(ctx, atual.Versao, ficam); err != nil {
 		return err
 	}
-	fmt.Fprintf(saida, "%s saiu da lista. %s\n", sai, quandoVale)
+	fmt.Fprintln(saida, idioma.T("%s saiu da lista.", sai), idioma.T(quandoVale))
 	if len(ficam) == 0 {
-		fmt.Fprintln(saida, "ATENÇÃO: era o último item. A partir de agora, qualquer rede privada volta a abrir o painel.")
+		fmt.Fprintln(saida, idioma.T("ATENÇÃO: era o último item. A partir de agora, qualquer rede privada volta a abrir o painel."))
 	}
 	return nil
 }
@@ -120,9 +121,9 @@ func liberarAcesso(ctx context.Context, db *dados.DB, saida io.Writer) error {
 		return err
 	}
 	if !tinha {
-		_, err = fmt.Fprintln(saida, "A lista já estava vazia: qualquer rede privada abre o painel. Nada mudou.")
+		_, err = fmt.Fprintln(saida, idioma.T("A lista já estava vazia: qualquer rede privada abre o painel. Nada mudou."))
 		return err
 	}
-	_, err = fmt.Fprintf(saida, "A lista foi esvaziada. %s\nATENÇÃO: a partir de agora, qualquer rede privada abre o painel.\n", quandoVale)
+	_, err = fmt.Fprintf(saida, "%s %s\n%s\n", idioma.T("A lista foi esvaziada."), idioma.T(quandoVale), idioma.T("ATENÇÃO: a partir de agora, qualquer rede privada abre o painel."))
 	return err
 }

@@ -1,141 +1,143 @@
-# API do painel
+# Panel API
 
-Contrato entre o painel (`cmd/ugleproxy`) e as telas. Tudo é JSON em UTF-8, em `https://IP-DO-SERVIDOR:9443`.
+The contract between the panel (`cmd/ugleproxy`) and the screens. Everything is JSON in UTF-8, at `https://IP-DO-SERVIDOR:9443`.
 
-## Regras gerais
+The `erro` and `acao` texts come in Portuguese and the panel translates them for display.
 
-- **Sessão:** cookie `__Host-sessao`, `HttpOnly`. O navegador o envia sozinho e o JavaScript não o lê. Todas as rotas exigem sessão, exceto `GET /api/inicio`, `POST /api/senha`, `POST /api/entrar`, `POST /api/entrar/codigo` e as três de `/api/convite`. Sem sessão, a resposta é `401`: mostre a tela de entrada.
-- **Papel:** cada rota tem um papel mínimo, na tabela de [Pessoas e papéis](#pessoas-e-papéis). Abaixo dele, a resposta é `403`. O papel é lido do servidor a cada pedido: nada que a tela envie o muda.
-- **Papel e sessão durante o pedido:** quem perde a sessão, o papel ou um site antes de a mudança ser aceita recebe `401`, e nada muda. A sessão que só venceu, por chegar aos 7 dias, não interrompe: o pedido que chegou com ela valendo termina normalmente. O seguinte recebe `401`.
-- **Site de outra pessoa:** toda rota com `/api/sites/{id}` aberta ao gestor responde `404`, igual a um site que não existe. Listas, números e fluxos só trazem os sites liberados para quem pediu.
-- **Endereço:** só chega ao painel quem está em uma rede privada e, se houver, na lista de [Quem pode abrir o painel](#quem-pode-abrir-o-painel). De fora, a conexão é fechada antes do TLS. O loopback do servidor, `https://127.0.0.1:9443`, sempre chega. Só vale o endereço da conexão, nunca um cabeçalho.
-- **Origem:** pedidos que mudam algo só são aceitos da própria tela do painel. O `fetch` do navegador já envia o cabeçalho certo.
-- **Corpo:** até 16 KB. Em `POST /api/certificados/enviado`, até 64 KB. Em `POST /api/sites` e `PUT /api/sites/{id}/opcoes`, até 512 KB. Campo desconhecido, JSON inválido ou texto depois do JSON recebem `400`. Corpo maior recebe `413`.
-- **Datas:** RFC 3339 em UTC. Converta para o fuso de quem usa.
-- **Listas:** nunca vêm `null`. Vazias são `[]`.
-- **Texto:** mostre todo valor como texto, nunca como HTML. O caminho de um hit é escolhido por quem faz o pedido e pode conter `<script>`.
-- **Token da Cloudflare e chave privada enviada:** nunca voltam em nenhuma resposta. Tire os dois da tela assim que o pedido sair.
-- **Mostrados uma vez:** o link de convite, o segredo do celular e os códigos de recuperação só vêm na resposta que os criou. Não os guarde no navegador nem os ponha no endereço da página.
-- Rota de API que não existe recebe `404` em JSON. Qualquer outro caminho devolve o `index.html`.
+## General rules
 
-### Erros
+- **Session:** `__Host-sessao` cookie, `HttpOnly`. The browser sends it on its own and JavaScript cannot read it. All routes require a session, except `GET /api/inicio`, `POST /api/senha`, `POST /api/entrar`, `POST /api/entrar/codigo` and the three under `/api/convite`. Without a session, the response is `401`: show the sign-in screen.
+- **Role:** each route has a minimum role, in the table in [People and roles](#people-and-roles). Below it, the response is `403`. The role is read from the server on every request: nothing the screen sends changes it.
+- **Role and session during a request:** anyone who loses the session, the role or a site before the change is accepted gets `401`, and nothing changes. A session that simply expired, by reaching 7 days, does not interrupt: a request that arrived while it was valid finishes normally. The next one gets `401`.
+- **Someone else's site:** every `/api/sites/{id}` route open to a manager answers `404`, the same as for a site that does not exist. Lists, numbers and streams only include the sites granted to whoever asked.
+- **Address:** only someone on a private network can reach the panel and, if there is one, on the [Who can open the panel](#who-can-open-the-panel) list. From outside, the connection is closed before TLS. The server's loopback, `https://127.0.0.1:9443`, always gets through. Only the address of the connection counts, never a header.
+- **Origin:** requests that change something are only accepted from the panel's own screen. The browser's `fetch` already sends the right header.
+- **Body:** up to 16 KB. In `POST /api/certificados/enviado`, up to 64 KB. In `POST /api/sites` and `PUT /api/sites/{id}/opcoes`, up to 512 KB. An unknown field, invalid JSON or text after the JSON gets `400`. A larger body gets `413`.
+- **Dates:** RFC 3339 in UTC. Convert to the user's time zone.
+- **Lists:** never `null`. Empty ones are `[]`.
+- **Text:** show every value as text, never as HTML. The path of a hit is chosen by whoever makes the request and may contain `<script>`.
+- **Cloudflare token and uploaded private key:** never returned in any response. Remove both from the screen as soon as the request is sent.
+- **Shown once:** the invitation link, the phone secret and the recovery codes only come in the response that created them. Do not store them in the browser or put them in the page address.
+- An API route that does not exist gets `404` in JSON. Any other path returns `index.html`.
 
-Toda resposta com status 400 ou maior tem este formato:
+### Errors
+
+Every response with status 400 or higher has this format:
 
 ```json
 {"erro": "a sessão terminou", "acao": "Entre de novo com a senha."}
 ```
 
-| Status | Quando |
+| Status | When |
 |---|---|
-| 400 | Corpo ou parâmetro fora do formato |
-| 401 | Sem sessão, sessão vencida ou encerrada durante o pedido. Também o tempo esgotado para o código no celular |
-| 403 | Usuário, senha ou código errado ou já usado, papel sem permissão, certificado de todos os subdomínios pedido por um gestor, pedido de outra origem ou de um endereço que não pode abrir o painel |
-| 404 | Site, certificado, token, pessoa, convite ou rota não existe. Também o convite vencido, cancelado ou já usado. Também o site não liberado para quem pediu |
-| 409 | Certificado que o site já usa, sem site no ar, já em renovação, em uso ao remover, enviado ao renovar ou que já existe para os nomes pedidos, endereço repetido, site com mudança em andamento, site já no ar, site fora do ar ou já em conferência ao conferir o DNS, usuário repetido, painel sem administrador ativo, código no celular desligado ou obrigatório, acesso próprio ou de pessoa desativada ao redefinir, convite sem usuário e senha escolhidos, outra cópia de segurança sendo baixada, lista de redes mudada por outra pessoa ou por um comando, ou limite atingido (200 sites, 50 tokens, 200 certificados cadastrados à mão) |
-| 413 | Corpo maior que o limite da rota |
-| 421 | Painel aberto por nome em vez do IP |
-| 422 | Campo inválido, IP ou rede que não serve, certificado que não atende o endereço, certificado ou chave enviados que não servem, token recusado, nenhum token para o domínio ou destino no próprio servidor para quem não é administrador |
-| 428 | Falta confirmar: em `PUT /api/redes`, a lista tranca quem salva. Em `POST /api/certificados/enviado`, os navegadores podem não confiar no certificado. Em `DELETE /api/tokens/{id}`, nenhuma outra conta provou que renova alguns certificados |
-| 429 | Muitos erros de senha, código ou convite: 15 minutos de espera. Ver `POST /api/entrar` |
-| 500 | Falha interna. O detalhe fica só no log. Em `GET /api/redes`, `erro` e `acao` dizem quando a lista está ilegível. Em `POST /api/copia`, `erro` e `acao` dizem quando falta espaço em disco. Para administrador, dizem a causa sempre que o painel a conhece |
-| 502 | A Cloudflare não respondeu ou recusou o pedido |
-| 503 | Mais de 16 telas mostrando hits ao vivo, ou mais de 4 da mesma pessoa, mudanças demais esperando na fila ou painel parando no meio de uma troca de certificado |
+| 400 | Body or parameter in the wrong format |
+| 401 | No session, or session expired or ended during the request. Also when the time for the phone code runs out |
+| 403 | Wrong username, password or code, or code already used, role without permission, certificate for all subdomains requested by a manager, request from another origin or from an address that cannot open the panel |
+| 404 | Site, certificate, token, person, invitation or route does not exist. Also an expired, cancelled or already used invitation. Also a site not granted to whoever asked |
+| 409 | Certificate that the site already uses, with no site online, already renewing, in use when removing, uploaded when renewing or that already exists for the names requested, repeated address, site with a change in progress, site already online, site offline or already being checked when checking DNS, repeated username, panel left without an active administrator, phone code off or required, resetting your own access or that of a deactivated person, invitation without a chosen username and password, another backup copy being downloaded, network list changed by another person or by a command, or limit reached (200 sites, 50 tokens, 200 certificates added by hand) |
+| 413 | Body larger than the route's limit |
+| 421 | Panel opened by name instead of IP |
+| 422 | Invalid field, IP or network that will not do, certificate that does not cover the address, uploaded certificate or key that will not do, token refused, no token for the domain or destination on the server itself for someone who is not an administrator |
+| 428 | Confirmation needed: in `PUT /api/redes`, the list locks out whoever is saving. In `POST /api/certificados/enviado`, browsers may not trust the certificate. In `DELETE /api/tokens/{id}`, no other account has proven that it can renew some certificates |
+| 429 | Too many password, code or invitation errors: 15 minutes wait. See `POST /api/entrar` |
+| 500 | Internal failure. The detail is only in the log. In `GET /api/redes`, `erro` and `acao` say when the list is unreadable. In `POST /api/copia`, `erro` and `acao` say when disk space is missing. For an administrator, they state the cause whenever the panel knows it |
+| 502 | Cloudflare did not answer or refused the request |
+| 503 | More than 16 screens showing live hits, or more than 4 for the same person, too many changes waiting in the queue or panel stopping in the middle of a certificate swap |
 
-Dentro das respostas, `causa` é `null` ou tem três campos:
+Inside responses, `causa` is `null` or has three fields:
 
-- `erro`: o que aconteceu.
-- `acao`: o que a pessoa deve fazer.
-- `detalhe`: quase sempre vazio e sempre vazio para quem não é administrador. Quando vem, é um texto técnico de fora do painel, já com rótulo, como `Mensagem do nginx: ...`. Mostre em segundo plano, com quebra de linha.
+- `erro`: what happened.
+- `acao`: what the person should do.
+- `detalhe`: almost always empty and always empty for anyone who is not an administrator. When present, it is a technical text from outside the panel, already labeled, such as `Mensagem do nginx: ...` (message from nginx). Show it in the background, with line breaks.
 
-O 422 de `POST /api/tokens` e `PUT /api/tokens/{id}` também pode trazer `detalhe`, como `Resposta da Cloudflare: HTTP 403, código 10000`.
+The 422 from `POST /api/tokens` and `PUT /api/tokens/{id}` may also bring `detalhe`, such as `Resposta da Cloudflare: HTTP 403, código 10000` (Cloudflare's response, with its code).
 
-Caminhos do servidor e mensagens de bibliotecas ficam só no log do painel.
+Server paths and library messages stay only in the panel log.
 
-## Acesso
+## Access
 
 ### `GET /api/inicio`
 
-Sem sessão. Diz qual tela abrir.
+No session. Says which screen to open.
 
 ```json
 {"falta_senha": false, "entrada": true, "sessao": true}
 ```
 
-- `falta_senha`: o primeiro administrador está sem senha, por ser uma instalação nova, depois de `ugleproxy redefinir-senha` ou porque outro administrador redefiniu o acesso dele. Nesse último caso, ele volta pelo link de convite.
-- `entrada`: alguém já consegue entrar com usuário e senha.
+- `falta_senha`: the first administrator has no password, because it is a new installation, after `ugleproxy redefinir-senha` or because another administrator reset their access. In that last case, they come back through the invitation link.
+- `entrada`: someone can already sign in with username and password.
 
-Com `sessao: true`, abra o painel. Senão, `falta_senha: true` leva ao primeiro acesso quando há um código no link ou quando `entrada` é `false`. Nos outros casos, mostre a entrada: outras pessoas continuam entrando enquanto o primeiro administrador não cria a senha nova.
+With `sessao: true`, open the panel. Otherwise, `falta_senha: true` leads to first access when there is a code in the link or when `entrada` is `false`. In the other cases, show the sign-in screen: other people keep signing in while the first administrator has not created the new password.
 
 ### `POST /api/senha`
 
-Sem sessão. Com o código de uso único do link de instalação, dá ao primeiro administrador o nome, o usuário e a senha e já abre a sessão. Também serve depois de `ugleproxy redefinir-senha`: os dados enviados trocam os anteriores.
+No session. With the single-use code from the installation link, gives the first administrator their name, username and password and opens the session. Also works after `ugleproxy redefinir-senha`: the data sent replaces the previous data.
 
 ```json
 {"codigo": "q3v0nTzL2xY8bWm4KcR1Dg", "nome": "Ana", "usuario": "ana@exemplo.com.br", "senha": "uma frase bem comprida"}
 ```
 
-Nome e usuário seguem as regras de `PUT /api/conta`. Resposta `200`: `{"sessao": true, "falta_codigo": false}`. Erros: `422` (nome ou usuário inválido, senha com menos de 12 caracteres ou mais de 1024 bytes), `403` (código errado ou vencido), `409` (usuário de outra pessoa: o código continua valendo), `429`.
+Name and username follow the rules of `PUT /api/conta`. Response `200`: `{"sessao": true, "falta_codigo": false}`. Errors: `422` (invalid name or username, password with fewer than 12 characters or more than 1024 bytes), `403` (wrong or expired code), `409` (another person's username: the code stays valid), `429`.
 
 ### `POST /api/entrar`
 
-Sem sessão. Primeira etapa.
+No session. First step.
 
 ```json
 {"usuario": "ana@exemplo.com.br", "senha": "uma frase bem comprida"}
 ```
 
-O usuário não diferencia maiúsculas e ignora espaços nas pontas. Resposta `200` para quem tem o código no celular:
+The username is case-insensitive and leading and trailing spaces are ignored. Response `200` for someone who has the phone code:
 
 ```json
 {"sessao": false, "falta_codigo": true}
 ```
 
-- `sessao: true`: a pessoa entrou. A sessão dura 7 dias.
-- `falta_codigo: true`: a senha está certa e falta a segunda etapa, `POST /api/entrar/codigo`, em até 5 minutos. O cookie `__Host-entrada`, `HttpOnly`, só serve para ela: as outras rotas respondem `401`.
+- `sessao: true`: the person is signed in. The session lasts 7 days.
+- `falta_codigo: true`: the password is right and the second step is missing, `POST /api/entrar/codigo`, within 5 minutes. The `__Host-entrada` cookie, `HttpOnly`, is only good for that: the other routes answer `401`.
 
-Erros:
+Errors:
 
-- `403`: usuário errado, senha errada ou pessoa desativada. A resposta e o tempo são os mesmos nos três casos, tenha a pessoa código no celular ou não.
-- `429`: cinco erros do mesmo IP em 15 minutos bloqueiam aquele IP por 15 minutos. Depois de dez erros no mesmo usuário em 15 minutos, somando todos os IPs, cada IP passa a ter um erro só com ele. Um IP sem erro recente sempre pode tentar: ninguém tranca a conta de outra pessoa. Senha e código no celular somam no mesmo limite.
+- `403`: wrong username, wrong password or deactivated person. The response and the timing are the same in all three cases, whether or not the person has the phone code.
+- `429`: five errors from the same IP in 15 minutes block that IP for 15 minutes. After ten errors on the same username in 15 minutes, adding up all IPs, each IP gets only one error with it. An IP with no recent error can always try: nobody locks another person's account. Password and phone code count toward the same limit.
 
 ### `POST /api/entrar/codigo`
 
-Sem sessão. Segunda etapa. O mesmo campo aceita os 6 dígitos do aplicativo ou um código de recuperação, com ou sem espaços e hífens, em maiúsculas ou minúsculas.
+No session. Second step. The same field accepts the 6 digits from the app or a recovery code, with or without spaces and hyphens, in upper or lower case.
 
 ```json
 {"codigo": "492039"}
 ```
 
-Resposta `200`:
+Response `200`:
 
 ```json
 {"sessao": true}
 ```
 
-Cada código vale uma vez. São aceitos o atual, o anterior e o próximo. Erros: `403` (código errado ou já usado: a pessoa pode tentar de novo), `401` (passaram os 5 minutos ou a senha mudou: volte à primeira etapa), `429`.
+Each code works once. The current, the previous and the next one are accepted. Errors: `403` (wrong or already used code: the person can try again), `401` (the 5 minutes passed or the password changed: go back to the first step), `429`.
 
 ### `POST /api/sair`
 
-Sem corpo. Resposta `200`: `{"sessao": false}`.
+No body. Response `200`: `{"sessao": false}`.
 
-## Pessoas e papéis
+## People and roles
 
-| Papel | Rotas |
+| Role | Routes |
 |---|---|
-| `leitura` | `GET /api/resumo`, `GET /api/visitas`, `GET /api/trafego`, `GET /api/mapa`, as que começam com `/api/conta` e `POST /api/sair` |
-| `gestor` | As de `leitura`, `GET /api/zona`, `POST /api/destino/testar`, `GET /api/sites`, `POST /api/sites` e as de `/api/sites/{id}`, menos `DELETE` e `PUT /api/sites/{id}/certificado` |
-| `administrador` | Todas, incluindo as de `/api/tokens`, `/api/certificados`, `/api/usuarios`, `/api/convites`, `/api/copia`, `/api/redes`, `/api/registro` e `DELETE /api/visitas` |
+| `leitura` | `GET /api/resumo`, `GET /api/visitas`, `GET /api/trafego`, `GET /api/mapa`, those that start with `/api/conta` and `POST /api/sair` |
+| `gestor` | Those of `leitura`, `GET /api/zona`, `POST /api/destino/testar`, `GET /api/sites`, `POST /api/sites` and those under `/api/sites/{id}`, except `DELETE` and `PUT /api/sites/{id}/certificado` |
+| `administrador` | All, including those under `/api/tokens`, `/api/certificados`, `/api/usuarios`, `/api/convites`, `/api/copia`, `/api/redes`, `/api/registro` and `DELETE /api/visitas` |
 
-- O administrador alcança todos os sites. As outras pessoas, só os liberados. O site que um gestor cria já nasce liberado para ele.
-- Para o gestor, `certificado_id` e `token_id` vêm `0` e `trocar_token` vem `false` em `GET /api/sites`. O problema de um certificado vem com um texto fixo, que manda avisar um administrador.
-- Só o administrador emite certificado de todos os subdomínios. O gestor aproveita um que já exista, sem ver os nomes nem os outros sites dele.
-- O gestor não aponta um site para o próprio servidor do ugleproxy: `422`.
-- Remover uma pessoa, redefinir o acesso ou mudar o papel, os sites ou a situação dela encerra na hora as sessões dela e os fluxos abertos.
+- The administrator reaches all sites. Other people, only the ones granted. A site that a manager creates is already granted to them.
+- For a manager, `certificado_id` and `token_id` come as `0` and `trocar_token` comes as `false` in `GET /api/sites`. A certificate problem comes with a fixed text, which says to tell an administrator.
+- Only an administrator issues a certificate for all subdomains. A manager can reuse one that already exists, without seeing its names or its other sites.
+- A manager cannot point a site at the ugleproxy server itself: `422`.
+- Removing a person, resetting their access or changing their role, sites or status immediately ends their sessions and open streams.
 
 ### `GET /api/conta`
 
-Quem está usando o painel.
+Who is using the panel.
 
 ```json
 {
@@ -152,50 +154,50 @@ Quem está usando o painel.
 }
 ```
 
-| Campo | Significado |
+| Field | Meaning |
 |---|---|
-| `papel` | `administrador`, `gestor` ou `leitura` |
-| `sites` | `id` dos sites liberados. Sempre vazio para administrador, que alcança todos |
-| `ultimo_acesso` | Quando a pessoa entrou pela última vez. `null` se nunca entrou |
-| `celular` | Entra com o código no celular. Com `false`, lembre a pessoa de ligar |
-| `celular_obrigatorio` | Entrou por convite: pode trocar o celular, não desligar |
-| `recuperacao` | Quantos códigos de recuperação restam, de 8 |
+| `papel` | `administrador`, `gestor` or `leitura` |
+| `sites` | `id` of the granted sites. Always empty for an administrator, who reaches all of them |
+| `ultimo_acesso` | When the person last signed in. `null` if never |
+| `celular` | Signs in with the phone code. With `false`, remind the person to turn it on |
+| `celular_obrigatorio` | Joined by invitation: can change phones, not turn it off |
+| `recuperacao` | How many recovery codes remain, out of 8 |
 
 ### `PUT /api/conta`
 
-Muda o próprio nome e o próprio usuário. Os dois campos são obrigatórios. As sessões continuam.
+Changes your own name and username. Both fields are required. Sessions continue.
 
 ```json
 {"nome": "Ana", "usuario": "ana@exemplo.com.br"}
 ```
 
-Nome: de 1 a 100 caracteres. Usuário: de 3 a 254, texto livre, guardado em minúsculas e sem espaços nas pontas. Os dois em uma linha só, sem caracteres invisíveis. Resposta `200`: igual à de `GET /api/conta`. Erros: `422`, `409` (usuário de outra pessoa).
+Name: 1 to 100 characters. Username: 3 to 254, free text, stored in lower case and without leading or trailing spaces. Both on a single line, without invisible characters. Response `200`: same as `GET /api/conta`. Errors: `422`, `409` (another person's username).
 
 ### `PUT /api/conta/senha`
 
-Troca a própria senha. As outras sessões da pessoa terminam e a atual continua.
+Changes your own password. The person's other sessions end and the current one continues.
 
 ```json
 {"atual": "uma frase bem comprida", "nova": "outra frase bem comprida"}
 ```
 
-Resposta `200`:
+Response `200`:
 
 ```json
 {"sessao": true}
 ```
 
-Erros: `422` (senha nova com menos de 12 caracteres ou mais de 1024 bytes), `403` (senha atual errada), `429` (o mesmo limite de `POST /api/entrar`).
+Errors: `422` (new password with fewer than 12 characters or more than 1024 bytes), `403` (wrong current password), `429` (the same limit as `POST /api/entrar`).
 
 ### `POST /api/conta/celular`
 
-Começa a ligar o código no celular ou a trocar o celular. Pede a senha atual. Nada muda até `PUT /api/conta/celular`: o celular anterior continua valendo. Repetir a rota gera outro segredo e só o último vale.
+Starts turning on the phone code or changing phones. Asks for the current password. Nothing changes until `PUT /api/conta/celular`: the previous phone stays valid. Calling the route again generates another secret and only the last one is valid.
 
 ```json
 {"senha": "uma frase bem comprida"}
 ```
 
-Resposta `200`:
+Response `200`:
 
 ```json
 {
@@ -206,20 +208,20 @@ Resposta `200`:
 }
 ```
 
-- `qr`: o desenho, uma linha por texto, com `1` no quadrado escuro. Todas as linhas têm o mesmo tamanho e há tantas linhas quanto colunas, entre 41 e 120 (o exemplo está cortado). Desenhe em SVG, sempre escuro sobre fundo claro, também no tema escuro, com uma margem clara de 4 quadrados.
-- Para digitar no aplicativo: `emissor`, `conta` e `segredo`, tipo "baseado em tempo", SHA-1, 6 dígitos e 30 segundos, que são o padrão dos aplicativos. Usuário com mais de 64 caracteres vem cortado em `conta`, que é só um rótulo.
+- `qr`: the drawing, one string per row, with `1` for a dark square. All rows have the same length and there are as many rows as columns, between 41 and 120 (the example is cut short). Draw it in SVG, always dark on a light background, also in the dark theme, with a light margin of 4 squares.
+- To type into the app: `emissor`, `conta` and `segredo`, type "time based", SHA-1, 6 digits and 30 seconds, which are the apps' defaults. A username longer than 64 characters is cut in `conta`, which is only a label.
 
-Erros: `400` (sem a senha), `403` (senha errada), `429`.
+Errors: `400` (no password), `403` (wrong password), `429`.
 
 ### `PUT /api/conta/celular`
 
-Confirma o celular com o primeiro código dele e passa a exigir o código na entrada. Os códigos de recuperação anteriores deixam de valer. As outras sessões da pessoa terminam e a atual continua.
+Confirms the phone with its first code and starts requiring the code at sign-in. Previous recovery codes stop working. The person's other sessions end and the current one continues.
 
 ```json
 {"codigo": "492039"}
 ```
 
-Resposta `200`, com os 8 códigos de recuperação. Só aparecem aqui:
+Response `200`, with the 8 recovery codes. They only appear here:
 
 ```json
 {
@@ -230,37 +232,37 @@ Resposta `200`, com os 8 códigos de recuperação. Só aparecem aqui:
 }
 ```
 
-Erros: `403` (código errado ou já usado), `409` (`POST /api/conta/celular` não foi chamado antes), `429`.
+Errors: `403` (wrong or already used code), `409` (`POST /api/conta/celular` was not called first), `429`.
 
 ### `POST /api/conta/celular/desligar`
 
-Volta a entrar só com a senha e apaga os códigos de recuperação. As outras sessões da pessoa terminam e a atual continua. Pede a senha atual.
+Goes back to signing in with the password only and deletes the recovery codes. The person's other sessions end and the current one continues. Asks for the current password.
 
 ```json
 {"senha": "uma frase bem comprida"}
 ```
 
-Resposta `200`:
+Response `200`:
 
 ```json
 {"celular": false}
 ```
 
-Erros: `400` (sem a senha), `403` (senha errada), `409` (já está desligado ou é obrigatório para a pessoa), `429`.
+Errors: `400` (no password), `403` (wrong password), `409` (already off or required for this person), `429`.
 
 ### `POST /api/conta/recuperacao`
 
-Gera 8 códigos de recuperação novos. Os anteriores deixam de valer. Pede a senha atual.
+Generates 8 new recovery codes. The previous ones stop working. Asks for the current password.
 
 ```json
 {"senha": "uma frase bem comprida"}
 ```
 
-Resposta `200`: igual à de `PUT /api/conta/celular`. Erros: `400` (sem a senha), `403` (senha errada), `409` (código no celular desligado), `429`.
+Response `200`: same as `PUT /api/conta/celular`. Errors: `400` (no password), `403` (wrong password), `409` (phone code off), `429`.
 
 ### `GET /api/usuarios`
 
-Quem já tem conta. Convites de pessoas novas ficam em `GET /api/convites`.
+Those who already have an account. Invitations for new people are in `GET /api/convites`.
 
 ```json
 {
@@ -295,40 +297,40 @@ Quem já tem conta. Convites de pessoas novas ficam em `GET /api/convites`.
 
 ### `PUT /api/usuarios/{id}`
 
-Muda papel, situação e sites de uma pessoa. Os três campos são obrigatórios e `sites` troca a lista inteira. Com `administrador`, `sites` é ignorado.
+Changes a person's role, status and sites. All three fields are required and `sites` replaces the whole list. With `administrador`, `sites` is ignored.
 
 ```json
 {"papel": "leitura", "ativo": true, "sites": []}
 ```
 
-Resposta `200`: a pessoa, como em `GET /api/conta`. Se algo mudou, as sessões dela terminam. Erros: `400` (campo faltando), `404`, `409` (o painel ficaria sem administrador ativo), `422` (papel ou site que não existe).
+Response `200`: the person, as in `GET /api/conta`. If anything changed, their sessions end. Errors: `400` (missing field), `404`, `409` (the panel would be left without an active administrator), `422` (role or site that does not exist).
 
 ### `DELETE /api/usuarios/{id}`
 
-Remove a pessoa e encerra as sessões dela. Os sites continuam no ar. Sem corpo. Resposta `200`: `{"id": 2}`. Erros: `404`, `409` (o painel ficaria sem administrador ativo).
+Removes the person and ends their sessions. The sites stay online. No body. Response `200`: `{"id": 2}`. Errors: `404`, `409` (the panel would be left without an active administrator).
 
 ### `POST /api/usuarios/{id}/redefinir`
 
-Para quem perdeu a senha ou o celular. Tira da pessoa a senha, o celular, os códigos de recuperação e as sessões e devolve um link de convite para ela escolher tudo de novo. Cancela também os convites que ela fez. O papel e os sites continuam. É o único jeito de um administrador tirar o celular de outra pessoa. Sem corpo.
+For someone who lost the password or the phone. Takes away the person's password, phone, recovery codes and sessions and returns an invitation link for them to choose everything again. Also cancels the invitations they made. The role and sites remain. It is the only way for an administrator to remove another person's phone. No body.
 
-Resposta `200`: igual à de `POST /api/convites`. Um link anterior da mesma pessoa deixa de valer. Até ela aceitar, o convite aparece em `GET /api/convites` com o `usuario_id` dela. Erros: `404`, `409` (é a própria pessoa que pede ou a pessoa está desativada).
+Response `200`: same as `POST /api/convites`. A previous link for the same person stops working. Until they accept, the invitation appears in `GET /api/convites` with their `usuario_id`. Errors: `404`, `409` (it is the requester themselves or the person is deactivated).
 
-## Convites
+## Invitations
 
-Para administradores: listar, criar, renovar e cancelar. Para quem recebeu o link, `https://IP-DO-SERVIDOR:9443/#convite=CODIGO`:
+For administrators: list, create, renew and cancel. For whoever received the link, `https://IP-DO-SERVIDOR:9443/#convite=CODIGO`:
 
-1. Leia o código do fragmento e tire o fragmento da barra de endereço. Ele só vai no corpo dos pedidos, nunca em um endereço.
-2. `POST /api/convite` diz de quem é o convite.
-3. `POST /api/convite/aceitar` recebe o usuário e a senha e devolve o QR.
-4. `POST /api/convite/confirmar` recebe o primeiro código do celular, cria a conta e abre a sessão.
+1. Read the code from the fragment and remove the fragment from the address bar. It only goes in the body of requests, never in an address.
+2. `POST /api/convite` says whose invitation it is.
+3. `POST /api/convite/aceitar` receives the username and password and returns the QR.
+4. `POST /api/convite/confirmar` receives the first phone code, creates the account and opens the session.
 
-Antes do passo 4 não existe conta nem sessão. Quem parou no meio recomeça pelo mesmo link até ele vencer.
+Before step 4 there is no account or session. Whoever stopped halfway starts again from the same link until it expires.
 
-O convite pertence a quem o criou ou renovou por último. Se essa pessoa deixa de ser administradora, é desativada, é removida ou tem o acesso redefinido, pelo painel ou por `ugleproxy redefinir-senha`, os convites pendentes dela são cancelados na hora, mesmo com o aceite pela metade. Isso inclui os links de `POST /api/usuarios/{id}/redefinir`: a pessoa afetada continua sem conseguir entrar até outro administrador redefinir o acesso dela de novo.
+The invitation belongs to whoever created or renewed it last. If that person stops being an administrator, is deactivated, is removed or has their access reset, through the panel or through `ugleproxy redefinir-senha`, their pending invitations are cancelled immediately, even with an acceptance halfway done. This includes the links from `POST /api/usuarios/{id}/redefinir`: the affected person still cannot sign in until another administrator resets their access again.
 
 ### `GET /api/convites`
 
-Os que ainda não foram aceitos, inclusive os vencidos.
+Those not yet accepted, including expired ones.
 
 ```json
 {
@@ -346,8 +348,8 @@ Os que ainda não foram aceitos, inclusive os vencidos.
 }
 ```
 
-- `usuario_id`: `0` para pessoa nova. Senão, a pessoa que teve o acesso redefinido.
-- Com `vence` no passado, o link não funciona mais: ofereça renovar ou cancelar.
+- `usuario_id`: `0` for a new person. Otherwise, the person whose access was reset.
+- With `vence` in the past, the link no longer works: offer to renew or cancel.
 
 ### `POST /api/convites`
 
@@ -355,7 +357,7 @@ Os que ainda não foram aceitos, inclusive os vencidos.
 {"nome": "Maria", "papel": "gestor", "sites": []}
 ```
 
-Com `administrador`, `sites` é ignorado. Resposta `200`:
+With `administrador`, `sites` is ignored. Response `200`:
 
 ```json
 {
@@ -365,51 +367,51 @@ Com `administrador`, `sites` é ignorado. Resposta `200`:
 }
 ```
 
-O link vale 2 dias, serve uma vez e só aparece aqui. Erros: `422` (nome, papel ou site inválido).
+The link is valid for 2 days, works once and only appears here. Errors: `422` (invalid name, role or site).
 
 ### `POST /api/convites/{id}/renovar`
 
-Gera outro link, com mais 2 dias. O anterior deixa de valer, junto com um aceite pela metade. Sem corpo. Resposta `200`: igual à de `POST /api/convites`. Erro: `404`.
+Generates another link, with 2 more days. The previous one stops working, along with a half-done acceptance. No body. Response `200`: same as `POST /api/convites`. Error: `404`.
 
 ### `DELETE /api/convites/{id}`
 
-Cancela o convite. Sem corpo. Resposta `200`: `{"id": 5}`. Se era de um acesso redefinido, a pessoa continua sem conseguir entrar até outro `POST /api/usuarios/{id}/redefinir`. Erro: `404`.
+Cancels the invitation. No body. Response `200`: `{"id": 5}`. If it was for a reset access, the person still cannot sign in until another `POST /api/usuarios/{id}/redefinir`. Error: `404`.
 
 ### `POST /api/convite`
 
-Sem sessão. Não gasta o convite.
+No session. Does not use up the invitation.
 
 ```json
 {"convite": "q3v0nTzL2xY8bWm4KcR1Dg"}
 ```
 
-Resposta `200`:
+Response `200`:
 
 ```json
 {"nome": "Maria", "usuario": "", "papel": "gestor", "vence": "2026-12-29T14:03:00Z"}
 ```
 
-`usuario` só vem para quem teve o acesso redefinido, para já preencher o campo. Erros: `404` (vencido, cancelado, já usado ou errado), `429` (o limite por IP de `POST /api/entrar`).
+`usuario` only comes for someone whose access was reset, to prefill the field. Errors: `404` (expired, cancelled, already used or wrong), `429` (the per-IP limit of `POST /api/entrar`).
 
 ### `POST /api/convite/aceitar`
 
-Sem sessão. Pode ser repetida: valem os últimos dados.
+No session. Can be repeated: the last data wins.
 
 ```json
 {"convite": "q3v0nTzL2xY8bWm4KcR1Dg", "usuario": "maria", "senha": "uma frase bem comprida"}
 ```
 
-Resposta `200`: o QR e os dados para digitar, como em `POST /api/conta/celular`. Erros: `422` (usuário ou senha fora das regras), `404` (convite), `409` (usuário de outra pessoa), `429`.
+Response `200`: the QR and the data to type, as in `POST /api/conta/celular`. Errors: `422` (username or password outside the rules), `404` (invitation), `409` (another person's username), `429`.
 
 ### `POST /api/convite/confirmar`
 
-Sem sessão. Cria a conta e abre a sessão.
+No session. Creates the account and opens the session.
 
 ```json
 {"convite": "q3v0nTzL2xY8bWm4KcR1Dg", "codigo": "492039"}
 ```
 
-Resposta `200`, com os 8 códigos de recuperação. Só aparecem aqui:
+Response `200`, with the 8 recovery codes. They only appear here:
 
 ```json
 {
@@ -421,13 +423,13 @@ Resposta `200`, com os 8 códigos de recuperação. Só aparecem aqui:
 }
 ```
 
-Erros: `403` (código do celular errado: a pessoa pode tentar de novo), `404` (convite), `409` (falta `POST /api/convite/aceitar` ou o usuário escolhido foi ocupado nesse meio tempo: aceite de novo com outro), `429`.
+Errors: `403` (wrong phone code: the person can try again), `404` (invitation), `409` (`POST /api/convite/aceitar` is missing or the chosen username was taken in the meantime: accept again with another), `429`.
 
-## Registro de mudanças
+## Change log
 
 ### `GET /api/registro`
 
-Só administrador. Quem fez o quê e quando, do mais novo para o mais velho, 50 por vez. Guardado por 1 ano. Nenhuma rota apaga. Para a página seguinte, repita com o número de `proxima`: `GET /api/registro?antes=1041`.
+Administrator only. Who did what and when, newest first, 50 at a time. Kept for 1 year. No route deletes it. For the next page, repeat with the number from `proxima`: `GET /api/registro?antes=1041`.
 
 ```json
 {
@@ -446,63 +448,63 @@ Só administrador. Quem fez o quê e quando, do mais novo para o mais velho, 50 
 }
 ```
 
-- `proxima`: `0` na última página.
-- `autor` e `alvo` são os nomes na hora da mudança. A pessoa ou o site podem não existir mais.
-- `papel`: o que a pessoa passou a ter, em `pessoa_convidada` e `pessoa_alterada`. Vazio nas outras ações.
-- `autor_id`: `0` quando foi o próprio painel ou um comando no servidor. `autor` vem `ugleproxy`.
-- Mudança de site aparece duas vezes: quando foi pedida e quando terminou, as duas com quem pediu. Se o painel parar no meio, a publicação aparece como falha, feita pelo `ugleproxy`. A mudança de destino, a de opções, a de certificado, a pausa, o fim dela e a remoção ficam só com o pedido.
+- `proxima`: `0` on the last page.
+- `autor` and `alvo` are the names at the time of the change. The person or the site may no longer exist.
+- `papel`: what the person came to have, in `pessoa_convidada` and `pessoa_alterada`. Empty in the other actions.
+- `autor_id`: `0` when it was the panel itself or a command on the server. `autor` comes as `ugleproxy`.
+- A site change appears twice: when it was requested and when it finished, both with whoever requested it. If the panel stops halfway, the publication appears as a failure, made by `ugleproxy`. Destination, options and certificate changes, the pause, its end and the removal keep only the request.
 
-| `acao` | O que aconteceu | `alvo` |
+| `acao` | What happened | `alvo` |
 |---|---|---|
-| `site_adicionado` | Site cadastrado, com a publicação na fila | Endereço |
-| `site_importado` | Site cadastrado no servidor por `ugleproxy sites importar`, com a publicação a caminho | Endereço |
-| `site_publicacao_pedida` | Nova tentativa de publicar | Endereço |
-| `site_publicado`, `site_publicacao_falhou` | Fim da publicação | Endereço |
-| `site_destino_pedido`, `site_destino_mudado`, `site_destino_falhou` | Mudança de destino | Endereço |
-| `site_opcoes_pedidas`, `site_opcoes_mudadas`, `site_opcoes_falharam` | Mudança nas opções avançadas. O registro não diz quais nem mostra valores | Endereço |
-| `site_pausa_pedida`, `site_pausado`, `site_pausa_falhou` | Pausa de um site | Endereço |
-| `site_continuacao_pedida`, `site_continuado`, `site_continuacao_falhou` | Fim da pausa | Endereço |
-| `site_remocao_pedida`, `site_removido`, `site_remocao_falhou` | Remoção | Endereço |
-| `site_certificado_pedido`, `site_certificado_mudado`, `site_certificado_falhou` | Troca do certificado de um site | Endereço |
-| `certificado_emitido` | A autoridade certificadora emitiu um certificado | Primeiro nome dele, como `*.exemplo.com.br` |
-| `certificado_renovacao_pedida` | Um administrador pediu para renovar agora | Primeiro nome dele |
-| `certificado_renovado`, `certificado_falhou` | Fim de uma renovação, uma vez por certificado. A falha também pode ser da primeira emissão de um pedido sem site | Primeiro nome dele |
-| `certificado_solicitado` | Um administrador pediu um certificado sem ter um site | Primeiro nome dele |
-| `certificado_enviado`, `certificado_trocado` | Um administrador enviou um certificado próprio ou um novo no lugar dele | Primeiro nome dele |
-| `certificado_removido` | Um administrador removeu um certificado que nenhum site usava | Primeiro nome dele |
-| `token_adicionado`, `token_trocado`, `token_removido` | Conta da Cloudflare conectada, atualizada (token ou nome) ou apagada do painel | Nome da conta, se houver, seguido de `: ` e dos domínios dela. Passando de 20, os outros viram `e mais N` |
-| `token_dominio` | Um token já salvo passou a atender mais um domínio | Domínio |
-| `token_dominios` | O painel viu que a lista de domínios de uma conta mudou na Cloudflare | Igual a `token_adicionado` |
-| `pessoa_convidada`, `convite_renovado`, `convite_cancelado` | Convites. O cancelamento também aparece quando quem convidou deixa de ser administrador ou tem o acesso redefinido | Nome |
-| `convite_aceito` | A conta foi criada ou recuperada | Usuário |
-| `pessoa_alterada`, `pessoa_removida` | Papel, sites ou situação de uma pessoa | Usuário |
-| `acesso_redefinido` | Senha e celular tirados por um administrador | Usuário |
-| `conta_alterada` | Nome ou usuário da própria conta | Usuário novo |
-| `codigo_criado` | `ugleproxy codigo` ou `ugleproxy redefinir-senha` no servidor criou o código do primeiro acesso | Usuário |
-| `senha_criada`, `senha_trocada` | Senha da própria conta | Usuário |
-| `senha_redefinida` | `ugleproxy redefinir-senha` no servidor | Usuário |
-| `celular_ligado`, `celular_trocado`, `celular_desligado` | Código no celular da própria conta | Usuário |
-| `recuperacao_trocada` | Códigos de recuperação novos | Usuário |
-| `entrou`, `entrou_com_recuperacao` | Entrada no painel | Usuário |
-| `copia_baixada` | Um administrador baixou a cópia de segurança. Aparece mesmo que o download tenha parado no meio | Nome do arquivo. Se algum certificado não pôde ser lido, termina com `, sem o certificado de app.exemplo.com.br`, com os nomes separados por espaço |
-| `copia_falhou` | A cópia diária começou a falhar. Uma vez por problema, até ela voltar a dar certo | `Cópia diária` |
-| `redes_mudadas` | A lista de quem pode abrir o painel mudou, pela tela ou por `ugleproxy acesso` no servidor | Como a lista ficou, com vírgula entre as redes. Vazio: qualquer rede privada |
-| `visitas_zeradas` | Um administrador apagou os dados de hits: a lista, os totais por hora, os países e a contagem diária por estado | Vazio |
-| `restauracao_feita` | `ugleproxy restaurar` no servidor trocou os dados pelos de uma cópia. O registro anterior a essa linha é o da cópia | Data da cópia, em RFC 3339 |
+| `site_adicionado` | Site added, with publication queued | Address |
+| `site_importado` | Site added on the server by `ugleproxy sites importar`, with publication on the way | Address |
+| `site_publicacao_pedida` | New attempt to publish | Address |
+| `site_publicado`, `site_publicacao_falhou` | End of publication | Address |
+| `site_destino_pedido`, `site_destino_mudado`, `site_destino_falhou` | Destination change | Address |
+| `site_opcoes_pedidas`, `site_opcoes_mudadas`, `site_opcoes_falharam` | Change to the advanced options. The log does not say which ones or show values | Address |
+| `site_pausa_pedida`, `site_pausado`, `site_pausa_falhou` | Pause of a site | Address |
+| `site_continuacao_pedida`, `site_continuado`, `site_continuacao_falhou` | End of the pause | Address |
+| `site_remocao_pedida`, `site_removido`, `site_remocao_falhou` | Removal | Address |
+| `site_certificado_pedido`, `site_certificado_mudado`, `site_certificado_falhou` | Change of a site's certificate | Address |
+| `certificado_emitido` | The certificate authority issued a certificate | Its first name, such as `*.exemplo.com.br` |
+| `certificado_renovacao_pedida` | An administrator asked to renew now | Its first name |
+| `certificado_renovado`, `certificado_falhou` | End of a renewal, once per certificate. The failure may also be of the first issue of a request without a site | Its first name |
+| `certificado_solicitado` | An administrator requested a certificate without having a site | Its first name |
+| `certificado_enviado`, `certificado_trocado` | An administrator uploaded their own certificate or a new one in its place | Its first name |
+| `certificado_removido` | An administrator removed a certificate that no site used | Its first name |
+| `token_adicionado`, `token_trocado`, `token_removido` | Cloudflare account connected, updated (token or name) or deleted from the panel | Account name, if any, followed by `: ` and its domains. Beyond 20, the others become `e mais N` (and N more) |
+| `token_dominio` | A saved token now covers one more domain | Domain |
+| `token_dominios` | The panel saw that the list of domains of an account changed at Cloudflare | Same as `token_adicionado` |
+| `pessoa_convidada`, `convite_renovado`, `convite_cancelado` | Invitations. The cancellation also appears when whoever invited stops being an administrator or has their access reset | Name |
+| `convite_aceito` | The account was created or recovered | Username |
+| `pessoa_alterada`, `pessoa_removida` | A person's role, sites or status | Username |
+| `acesso_redefinido` | Password and phone removed by an administrator | Username |
+| `conta_alterada` | Name or username of your own account | New username |
+| `codigo_criado` | `ugleproxy codigo` or `ugleproxy redefinir-senha` on the server created the first access code | Username |
+| `senha_criada`, `senha_trocada` | Password of your own account | Username |
+| `senha_redefinida` | `ugleproxy redefinir-senha` on the server | Username |
+| `celular_ligado`, `celular_trocado`, `celular_desligado` | Phone code of your own account | Username |
+| `recuperacao_trocada` | New recovery codes | Username |
+| `entrou`, `entrou_com_recuperacao` | Sign-in to the panel | Username |
+| `copia_baixada` | An administrator downloaded the backup copy. Appears even if the download stopped halfway | File name. If a certificate could not be read, it ends with `, sem o certificado de app.exemplo.com.br` (without the certificate of), with the names separated by spaces |
+| `copia_falhou` | The daily copy started failing. Once per problem, until it succeeds again | `Cópia diária` (daily copy) |
+| `redes_mudadas` | The list of who can open the panel changed, through the screen or through `ugleproxy acesso` on the server | The list as it ended up, with commas between networks. Empty: any private network |
+| `visitas_zeradas` | An administrator deleted the hit data: the list, the hourly totals, the countries and the daily count by state | Empty |
+| `restauracao_feita` | `ugleproxy restaurar` on the server replaced the data with that of a copy. The log before this line is the copy's | Date of the copy, in RFC 3339 |
 
-Erros: `400` (`antes` inválido).
+Errors: `400` (invalid `antes`).
 
-## Novo site
+## New site
 
 ### `POST /api/destino/testar`
 
-Testa o destino sem gravar nada. Demora até 5 segundos.
+Tests the destination without saving anything. Takes up to 5 seconds.
 
 ```json
 {"endereco": "https://App.exemplo.com.br/", "destino": "192.168.0.10:3000"}
 ```
 
-Resposta `200`, também quando o destino não responde:
+Response `200`, also when the destination does not answer:
 
 ```json
 {
@@ -516,16 +518,16 @@ Resposta `200`, também quando o destino não responde:
 }
 ```
 
-- `endereco` e `destino` voltam na forma que será gravada.
-- `ok: false` gera aviso, mas permite continuar. `motivo` fica vazio quando `ok`.
-- `cert_proprio: true`: destino `https` com certificado que não passa na verificação normal. É aceito, com aviso.
-- `sem_criptografia: true`: avise "Sem criptografia até o destino".
+- `endereco` and `destino` come back in the form that will be saved.
+- `ok: false` raises a warning, but allows you to continue. `motivo` is empty when `ok`.
+- `cert_proprio: true`: `https` destination with a certificate that does not pass normal verification. It is accepted, with a warning.
+- `sem_criptografia: true`: warn "No encryption to the destination".
 
-Erro `422`: endereço ou destino inválido. Para um gestor, também destino no próprio servidor.
+Error `422`: invalid address or destination. For a manager, also a destination on the server itself.
 
 ### `GET /api/zona`
 
-O que perguntar antes de publicar: se um certificado que já vale cobre o endereço, se algum token salvo atende o domínio e o que a pessoa pode escolher. Exemplo: `GET /api/zona?endereco=app.exemplo.com.br`. Pode demorar até 20 segundos quando nenhum certificado cobre o endereço e o domínio ainda não é conhecido. Com `trocar=1`, só para administrador, também pergunta à Cloudflare quando já há um certificado: é o que "Trocar certificado" usa.
+What to ask before publishing: whether a certificate that is already valid covers the address, whether a saved token covers the domain and what the person can choose. Example: `GET /api/zona?endereco=app.exemplo.com.br`. Can take up to 20 seconds when no certificate covers the address and the domain is not yet known. With `trocar=1`, administrator only, it also asks Cloudflare when there is already a certificate: this is what "Change certificate" uses.
 
 ```json
 {
@@ -543,63 +545,63 @@ O que perguntar antes de publicar: se um certificado que já vale cobre o endere
 }
 ```
 
-- `atendida: false`: `zona` e `escolhas` vêm vazias. Peça um token.
-- `coberto: true`: um certificado que já existe será aproveitado, sem emitir nada e sem pedir token. `atendida` vem `true` e `escolhas`, vazia: não há o que perguntar. `zona` pode vir vazia.
-- `nao_renova: true`: o certificado que será aproveitado foi enviado por alguém e o painel não renova. `navegador_avisa: true`: ele é autoassinado ou de uma autoridade própria e o navegador mostra um aviso de segurança. Mostre os dois antes de publicar, também para o gestor.
-- `sem_resposta: true`: a Cloudflare não respondeu e `zona` ficou vazia por isso. Diga à pessoa para tentar de novo.
-- `escolhas`: o que mandar em `certificado` no `POST /api/sites` e os nomes que o certificado terá. O gestor só recebe `so_este`.
-- "Todos os subdomínios" cobre um nível: `*.exemplo.com.br` atende `app.exemplo.com.br` e não atende `x.app.exemplo.com.br`.
+- `atendida: false`: `zona` and `escolhas` come empty. Ask for a token.
+- `coberto: true`: an existing certificate will be reused, without issuing anything and without asking for a token. `atendida` comes as `true` and `escolhas`, empty: there is nothing to ask. `zona` may come empty.
+- `nao_renova: true`: the certificate that will be reused was uploaded by someone and the panel does not renew it. `navegador_avisa: true`: it is self-signed or from a private authority and the browser shows a security warning. Show both before publishing, also to a manager.
+- `sem_resposta: true`: Cloudflare did not answer and `zona` is empty because of that. Tell the person to try again.
+- `escolhas`: what to send in `certificado` in `POST /api/sites` and the names the certificate will have. A manager only receives `so_este`.
+- "All subdomains" covers one level: `*.exemplo.com.br` covers `app.exemplo.com.br` and does not cover `x.app.exemplo.com.br`.
 
-Erros: `422` (endereço inválido), `502`.
+Errors: `422` (invalid address), `502`.
 
 ### `GET /api/tokens`
 
-Só administrador. As contas da Cloudflare salvas, sem o token.
+Administrator only. The saved Cloudflare accounts, without the token.
 
 ```json
 {"tokens": [{"id": 3, "nome": "Todos os domínios", "zonas": ["exemplo.com.br"], "criado": "2026-12-26T14:03:00Z"}]}
 ```
 
-`zonas` são os domínios ativos que o token lê na Cloudflare, o que não prova que ele edita o DNS de cada um. O painel confere a lista mais ou menos de hora em hora. Um domínio que saiu da conta continua nela enquanto um certificado renova com esta conta. Sem resposta da Cloudflare, a lista fica como está.
+`zonas` are the active domains that the token reads at Cloudflare, which does not prove that it can edit the DNS of each one. The panel checks the list roughly every hour. A domain that left the account stays on it while a certificate renews with this account. With no answer from Cloudflare, the list stays as it is.
 
 ### `POST /api/tokens`
 
-Confere o token e o soma aos já salvos, com os domínios ativos que ele lê na Cloudflare (até 1000). A edição do DNS é provada em um domínio só, criando e apagando um registro TXT de teste: no de `endereco` ou, sem ele, no primeiro da lista. O mesmo token enviado de novo não é duplicado: atualiza os domínios e, se vier, o nome. Pode passar de 30 segundos.
+Checks the token and adds it to the saved ones, with the active domains it reads at Cloudflare (up to 1000). DNS editing is proven on one domain only, by creating and deleting a test TXT record: on the one for `endereco` or, without it, on the first in the list. The same token sent again is not duplicated: it updates the domains and, if given, the name. Can take more than 30 seconds.
 
 ```json
 {"token": "TOKEN_DA_CLOUDFLARE", "nome": "Todos os domínios", "endereco": "app.exemplo.com.br"}
 ```
 
-- `nome`: opcional, texto livre de até 60 caracteres, em uma linha. Pode se repetir. Mostre sempre como texto.
-- `endereco`: opcional. Mande quando um site ou certificado espera o token. O token precisa atender esse endereço.
+- `nome`: optional, free text of up to 60 characters, on one line. May repeat. Always show it as text.
+- `endereco`: optional. Send it when a site or certificate is waiting for the token. The token must cover that address.
 
-Resposta `200`:
+Response `200`:
 
 ```json
 {"id": 3, "nome": "Todos os domínios", "zonas": ["exemplo.com.br"], "criado": "2026-12-26T14:03:00Z"}
 ```
 
-Uma conta sem nome vem com `nome` vazio.
+An account without a name comes with `nome` empty.
 
-Erros: `422` (token recusado, sem a zona, sem permissão ou sem nenhum domínio ativo. Nome e endereço inválidos trazem `campo` `nome` ou `endereco`), `409` (limite), `502`. Mostre `acao` inteira: ela pode citar um registro TXT que sobrou no DNS.
+Errors: `422` (token refused, without the zone, without permission or without any active domain. Invalid name and address bring `campo` `nome` or `endereco`), `409` (limit), `502`. Show the whole `acao`: it may mention a TXT record left behind in DNS.
 
 ### `PUT /api/tokens/{id}`
 
-Troca um token. O novo precisa atender todos os domínios dos certificados que usam o antigo. Se não atender, nada muda. Sem nenhum em uso, a edição do DNS é provada no primeiro domínio que ele lê. A lista de domínios passa a ser a do token novo. As renovações que falharam são tentadas de novo em seguida.
+Replaces a token. The new one must cover all the domains of the certificates that use the old one. If it does not, nothing changes. With none in use, DNS editing is proven on the first domain it reads. The list of domains becomes that of the new token. Failed renewals are retried right after.
 
 ```json
 {"token": "TOKEN_DA_CLOUDFLARE", "nome": "Todos os domínios"}
 ```
 
-Sem `nome`, fica o atual. Com ele vazio, a conta fica sem nome. Sem `token`, muda só o nome, sem falar com a Cloudflare.
+Without `nome`, the current one stays. With it empty, the account has no name. Without `token`, only the name changes, without talking to Cloudflare.
 
-Resposta e erros iguais aos de `POST /api/tokens`, mais `404`. O `id` está em `GET /api/tokens` e em `token_id` de cada certificado e site.
+Response and errors are the same as for `POST /api/tokens`, plus `404`. The `id` is in `GET /api/tokens` and in `token_id` of each certificate and site.
 
 ### `DELETE /api/tokens/{id}`
 
-Apaga o token do painel. Na Cloudflare ele continua valendo, também para outros programas que o usam. As cópias de segurança já feitas ainda têm o token, cifrado. Pode passar de 30 segundos: antes de avisar, o painel testa se outra conta salva edita o DNS dos mesmos domínios. Sem resposta da Cloudflare, ele avisa.
+Deletes the token from the panel. At Cloudflare it stays valid, also for other programs that use it. Backup copies already made still have the token, encrypted. Can take more than 30 seconds: before warning, the panel tests whether another saved account can edit the DNS of the same domains. With no answer from Cloudflare, it warns.
 
-Resposta `200`: `{"id": 3}`. Se nenhuma outra conta provou que pode renovar algum certificado, a resposta é `428` e nada muda:
+Response `200`: `{"id": 3}`. If no other account has proven that it can renew some certificate, the response is `428` and nothing changes:
 
 ```json
 {
@@ -617,20 +619,20 @@ Resposta `200`: `{"id": 3}`. Se nenhuma outra conta provou que pode renovar algu
 }
 ```
 
-Mostre a lista e, se a pessoa confirmar, repita com `?confirmar=` e o valor recebido. Se a lista mudou nesse meio tempo, vem outro `428`. `fim` é `null` no certificado que ainda não foi emitido.
+Show the list and, if the person confirms, repeat with `?confirmar=` and the value received. If the list changed in the meantime, another `428` comes. `fim` is `null` for a certificate that has not been issued yet.
 
-Os sites continuam no ar até o `fim` de cada certificado. O certificado sem conta aparece com `estado` `sem_conta`, `token_id` `0` e `trocar_token` `true`. Um token novo do mesmo domínio, salvo com `POST /api/tokens`, basta para ele voltar a renovar. Uma emissão em andamento termina com o token que já estava em uso.
+The sites stay online until the `fim` of each certificate. A certificate without an account appears with `estado` `sem_conta`, `token_id` `0` and `trocar_token` `true`. A new token for the same domain, saved with `POST /api/tokens`, is enough for it to renew again. An issue in progress finishes with the token that was already in use.
 
-Erros: `404`.
+Errors: `404`.
 
 ## Sites
 
-Publicar, mudar o destino e remover respondem `202` e entram em uma fila: uma mudança por vez no nginx. A emissão do certificado roda fora dela, até 5 ao mesmo tempo: uma demorada não segura os outros sites. As renovações usam as mesmas 5 vagas: com muitas ao mesmo tempo, uma publicação que precisa de certificado novo pode esperar uma vaga, com a etapa `certificado` em `andamento`. Um site com mudança em andamento recusa outra com `409`.
+Publishing, changing the destination and removing answer `202` and go into a queue: one change at a time in nginx. Certificate issuing runs outside it, up to 5 at the same time: a slow one does not hold up the other sites. Renewals use the same 5 slots: with many at once, a publication that needs a new certificate may wait for a slot, with the `certificado` step in `andamento`. A site with a change in progress refuses another with `409`.
 
-Se o painel parar antes de a mudança terminar:
+If the panel stops before the change finishes:
 
-- **Publicação:** o site aparece como `nao_publicado`, com a causa e a opção de tentar de novo. Um certificado já emitido é aproveitado.
-- **Mudança de destino, de opções, de certificado e remoção:** o pedido se perde, sem aviso. O site continua como estava. Confira a lista e peça de novo.
+- **Publication:** the site appears as `nao_publicado`, with the cause and the option to try again. A certificate already issued is reused.
+- **Change of destination, options, certificate and removal:** the request is lost, with no warning. The site stays as it was. Check the list and ask again.
 
 ### `GET /api/sites`
 
@@ -685,76 +687,76 @@ Se o painel parar antes de a mudança terminar:
 }
 ```
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `estado` | `publicando`, `no_ar` ou `nao_publicado` |
-| `pausado` | `true` com o site em pausa: `estado` segue `no_ar`, mas quem abre recebe um aviso com status 503 |
-| `operacao` | O que está na fila ou rodando: `publicar`, `mudar_destino`, `mudar_opcoes`, `mudar_certificado`, `pausar`, `continuar`, `remover` ou vazio |
-| `causa` | Por que a última publicação ou mudança falhou. Um site `no_ar` com `causa` continua com a configuração anterior |
-| `certificado_id` | O certificado do site em `GET /api/certificados`. Outros sites podem usar o mesmo |
-| `trocar_token` | `true` quando o último erro do certificado só se resolve trocando o token |
-| `destino.situacao` | `testando` (ainda sem resultado, `testado_em` é `null`), `respondendo`, `fora_do_ar`, `nenhum` (o site não tem destino principal e `url` vem vazia) ou `pausado` (o site está em pausa e ninguém testa o destino). Testado a cada 30 segundos |
-| `opcoes` | Nomes das opções avançadas ligadas, sem valores: `cloudflare`, `outros`, `regras`, `cabecalhos`, `seguranca`, `senha` e `pagina` |
-| `outros_destinos` | Os que não estão em `destino`, com os mesmos campos dele. `caminho` é o da regra, vazio em um dos que dividem os hits com o principal. Quem não é administrador recebe `caminho` e `url` vazios e uma causa que só manda pedir a um administrador, aqui, nas etapas e em `GET /api/resumo` |
-| `sugere_cloudflare` | `true` quando chegaram hits pela Cloudflare nas últimas 24 horas e a opção dela está desligada. Só para administrador |
-| `token_id` | Token usado pela última vez no certificado. Com `trocar_token`, é ele que deve ser trocado. Se for `0`, salve um novo com `POST /api/tokens` |
-| `certificado` | O que está em uso. `null` enquanto o certificado nunca foi emitido e publicado |
-| `certificado.causa` | Por que a última renovação falhou. O certificado atual continua em uso e há nova tentativa em até um dia. Vale para todos os sites do mesmo certificado. Um enviado não renova: a causa aparece perto do fim, como em `vencendo`, e pede um novo. Também aparece quando os arquivos do certificado se perderam: o site sai do ar até o painel emitir outro, em alguns minutos. Se a emissão falhar, há nova tentativa em até uma hora |
+| `estado` | `publicando`, `no_ar` or `nao_publicado` |
+| `pausado` | `true` with the site paused: `estado` stays `no_ar`, but whoever opens it gets a notice with status 503 |
+| `operacao` | What is queued or running: `publicar`, `mudar_destino`, `mudar_opcoes`, `mudar_certificado`, `pausar`, `continuar`, `remover` or empty |
+| `causa` | Why the last publication or change failed. A `no_ar` site with `causa` keeps the previous configuration |
+| `certificado_id` | The site's certificate in `GET /api/certificados`. Other sites may use the same one |
+| `trocar_token` | `true` when the certificate's last error can only be solved by replacing the token |
+| `destino.situacao` | `testando` (no result yet, `testado_em` is `null`), `respondendo`, `fora_do_ar`, `nenhum` (the site has no main destination and `url` comes empty) or `pausado` (the site is paused and nobody tests the destination). Tested every 30 seconds |
+| `opcoes` | Names of the advanced options that are on, without values: `cloudflare`, `outros`, `regras`, `cabecalhos`, `seguranca`, `senha` and `pagina` |
+| `outros_destinos` | Those not in `destino`, with the same fields as it. `caminho` is the rule's path, empty for one of those that share hits with the main one. Anyone who is not an administrator receives `caminho` and `url` empty and a cause that only says to ask an administrator, here, in the steps and in `GET /api/resumo` |
+| `sugere_cloudflare` | `true` when hits arrived through Cloudflare in the last 24 hours and its option is off. Administrator only |
+| `token_id` | Token last used on the certificate. With `trocar_token`, this is the one to replace. If it is `0`, save a new one with `POST /api/tokens` |
+| `certificado` | The one in use. `null` while the certificate has never been issued and published |
+| `certificado.causa` | Why the last renewal failed. The current certificate stays in use and there is a new attempt within a day. Applies to all sites of the same certificate. An uploaded one does not renew: the cause appears near the end, as in `vencendo`, and asks for a new one. Also appears when the certificate files were lost: the site goes offline until the panel issues another, within a few minutes. If issuing fails, there is a new attempt within an hour |
 
-`no_ar` com `fora_do_ar` é "Publicado, destino fora do ar". `nao_publicado` oferece "Tentar de novo", com `POST /api/sites/{id}/publicar`.
+`no_ar` with `fora_do_ar` is "Published, destination offline". `nao_publicado` offers "Try again", with `POST /api/sites/{id}/publicar`.
 
 ### `POST /api/sites`
 
-Cadastra e publica. O trabalho segue no servidor mesmo com o navegador fechado.
+Adds and publishes. The work goes on in the server even with the browser closed.
 
 ```json
 {"endereco": "app.exemplo.com.br", "destino": "http://192.168.0.10:3000", "certificado": "so_este"}
 ```
 
-`certificado` é opcional:
+`certificado` is optional:
 
-- `so_este`: o padrão. Aproveita qualquer certificado que já valha para o endereço: primeiro os que renovam sozinhos e, entre eles, o mais estreito. Sem nenhum, emite um só para ele.
-- `todos`: só administrador. Aproveita o de todos os subdomínios. Sem ele, emite um para `*.exemplo.com.br` e `exemplo.com.br`, mesmo que já exista um só do endereço.
+- `so_este`: the default. Reuses any certificate that is already valid for the address: first those that renew on their own and, among them, the narrowest. With none, issues one just for it.
+- `todos`: administrator only. Reuses the one for all subdomains. Without it, issues one for `*.exemplo.com.br` and `exemplo.com.br`, even if one just for the address already exists.
 
-`opcoes` é opcional e só de administrador: as opções avançadas, no formato de `PUT /api/sites/{id}/opcoes`. São guardadas junto com o site, que nunca vai ao ar sem elas. Um valor secreto precisa vir escrito, porque ainda não há um guardado. `destino` pode ser vazio quando `sem_regra` ou `pagina` não é vazio.
+`opcoes` is optional and administrator only: the advanced options, in the format of `PUT /api/sites/{id}/opcoes`. They are saved together with the site, which never goes online without them. A secret value must be written out, because there is no stored one yet. `destino` may be empty when `sem_regra` or `pagina` is not empty.
 
-Resposta `202`:
+Response `202`:
 
 ```json
 {"id": 1, "aviso": null}
 ```
 
-`aviso` é `null` ou uma `causa`: o site será publicado com um certificado que tem problema, como a renovação falhando. Mostre o aviso. Ele não impede a publicação.
+`aviso` is `null` or a `causa`: the site will be published with a certificate that has a problem, such as a failing renewal. Show the warning. It does not prevent publication.
 
-Acompanhe em `GET /api/sites/{id}/etapas`. Erros: `422` (campo inválido ou nenhum token para o domínio. O de `opcoes` traz `campo`), `403` (`todos` ou `opcoes` pedido por um gestor), `409` (endereço repetido ou limite), `502`, `503`. Quando o endereço é de um site que o gestor não alcança, ou no limite, o texto só manda pedir a um administrador.
+Follow it in `GET /api/sites/{id}/etapas`. Errors: `422` (invalid field or no token for the domain. The one for `opcoes` brings `campo`), `403` (`todos` or `opcoes` requested by a manager), `409` (repeated address or limit), `502`, `503`. When the address belongs to a site the manager cannot reach, or at the limit, the text only says to ask an administrator.
 
-**Pela linha de comando.** `ugleproxy sites importar` lê da entrada padrão `{"sites": [...]}`, até 4 MB. Cada item é o corpo de `POST /api/sites`. As validações são as mesmas e campo desconhecido ou repetido é recusado. Sai com erro quando algum site tem problema ou quando um que já existe, que nunca muda, é diferente do pedido. Só nesse comando, `senha` aceita `"sortear": true` no lugar de `valor`. Um domínio que nenhuma conta salva lê é recusado sem consultar a Cloudflare. Até o painel começar a publicar, o site aparece como `publicando` com `operacao` vazia. Exemplo no `README.md`.
+**From the command line.** `ugleproxy sites importar` reads `{"sites": [...]}` from standard input, up to 4 MB. Each item is the body of `POST /api/sites`. The validations are the same and an unknown or repeated field is refused. It exits with an error when a site has a problem or when one that already exists, which never changes, differs from the request. Only in this command, `senha` accepts `"sortear": true` in place of `valor`. A domain that no saved account reads is refused without asking Cloudflare. Until the panel starts publishing, the site appears as `publicando` with `operacao` empty. Example in `README.md`.
 
 ### `POST /api/sites/{id}/publicar`
 
-Tenta de novo um site `nao_publicado`, com o certificado escolhido antes. Sem corpo. Resposta `202` igual à de `POST /api/sites`. Erros: `403` (falta emitir o certificado de todos os subdomínios e quem pediu é gestor), `404`, `409` (já no ar, com mudança em andamento ou com um certificado enviado que venceu), `422` (nenhum token), `502`, `503`.
+Tries a `nao_publicado` site again, with the certificate chosen before. No body. Response `202` same as `POST /api/sites`. Errors: `403` (the certificate for all subdomains still has to be issued and the requester is a manager), `404`, `409` (already online, with a change in progress or with an uploaded certificate that expired), `422` (no token), `502`, `503`.
 
-### `POST /api/sites/{id}/pausar` e `POST /api/sites/{id}/continuar`
+### `POST /api/sites/{id}/pausar` and `POST /api/sites/{id}/continuar`
 
-Só para um site `no_ar`. Sem corpo. Resposta `202`: `{"id": 1}`. Acompanhe em `GET /api/sites/{id}/etapas`. Se falhar, o site fica como estava. Pedir o que já vale responde `202` e não faz nada.
+Only for a `no_ar` site. No body. Response `202`: `{"id": 1}`. Follow it in `GET /api/sites/{id}/etapas`. If it fails, the site stays as it was. Asking for what already applies answers `202` and does nothing.
 
-Em pausa, o proxy responde a todo pedido com status 503, uma página curta, `Retry-After: 3600`, `Cache-Control: no-store` e os cabeçalhos de segurança do site. Nada chega ao destino, a senha do site não é pedida e a opção de só aceitar a Cloudflare continua valendo. Destino, opções e certificado ficam guardados e podem mudar durante a pausa. O certificado continua sendo renovado. Uma conexão já aberta, como um WebSocket, segue até um dos lados fechar ou ficar 1 hora sem nenhum dado.
+While paused, the proxy answers every request with status 503, a short page, `Retry-After: 3600`, `Cache-Control: no-store` and the site's security headers. Nothing reaches the destination, the site password is not asked for and the option to accept only Cloudflare still applies. Destination, options and certificate stay saved and can change during the pause. The certificate keeps being renewed. A connection already open, such as a WebSocket, continues until one side closes it or it goes 1 hour without any data.
 
-Erros: `404`, `409` (fora do ar ou com mudança em andamento), `503`.
+Errors: `404`, `409` (offline or with a change in progress), `503`.
 
 ### `PUT /api/sites/{id}`
 
-Muda só o destino, sem emitir certificado. O endereço não muda: para trocar, remova e crie de novo.
+Changes only the destination, without issuing a certificate. The address does not change: to replace it, remove and create it again.
 
 ```json
 {"destino": "https://192.168.0.11:8443"}
 ```
 
-Resposta `202`: `{"id": 1}`. As opções avançadas ficam como estão. Se a mudança falhar, o destino anterior continua valendo. Em um site `nao_publicado`, o destino novo é gravado e vale na próxima tentativa. Erros: `403` (o site manda um valor secreto para o destino e quem pediu é gestor), `404`, `409` (mudança em andamento), `422`, `503`.
+Response `202`: `{"id": 1}`. The advanced options stay as they are. If the change fails, the previous destination stays valid. On a `nao_publicado` site, the new destination is saved and applies on the next attempt. Errors: `403` (the site sends a secret value to the destination and the requester is a manager), `404`, `409` (change in progress), `422`, `503`.
 
 ### `GET /api/sites/{id}/opcoes`
 
-Só administrador. As opções avançadas do site, sempre com todos os campos.
+Administrator only. The site's advanced options, always with all fields.
 
 ```json
 {
@@ -787,71 +789,71 @@ Só administrador. As opções avançadas do site, sempre com todos os campos.
 }
 ```
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `versao` | Muda a cada gravação das opções ou do destino. Devolva-a no `PUT` |
-| `destino` | O destino principal. Vazio quando `sem_regra` ou `pagina` não é vazio |
-| `opcoes.cloudflare` | Vazio, `confiar` ou `exigir`. Ver abaixo |
-| `opcoes.outros` | Até 7 destinos que dividem os hits com `destino`, todos `http` ou todos `https` |
-| `opcoes.balanceamento` | Como os destinos dividem os hits: vazio, `peso`, `menos_conexoes`, `mesmo_servidor` ou `reserva`. Ver abaixo. Sem `outros`, volta a vazio ao gravar |
-| `opcoes.pesos` | Só com `peso`: um número inteiro de 1 a 100 para cada destino, primeiro o de `destino` e depois os de `outros`, na ordem. Nos outros tipos, volta a uma lista vazia ao gravar |
-| `opcoes.regras` | Até 20, em qualquer ordem: vale a mais específica |
-| `opcoes.sem_regra` | O que fazer com o que não bate em nenhuma regra: vazio (vai para `destino`), `403` ou `404` |
-| `opcoes.cabecalhos` | Até 20, para `destino`. Os de `regras[].cabecalhos` vão só para o destino daquela regra |
-| `cabecalhos[].valor` | Até 2000 letras sem acento. Sempre `null` quando `secreto` é `true` |
-| `opcoes.pagina` | HTML de até 64 KB que o proxy mostra no lugar de `destino` |
-| `senha.valor` | Sempre `null` na leitura |
-| `seguranca.hsts_dias` | Por quantos dias o navegador só abre o site com HTTPS, até 730. `0` desliga. É difícil de desfazer: quem já visitou continua assim até o prazo acabar |
-| `seguranca.hsts_subdominios`, `seguranca.hsts_preload` | O primeiro estende aos subdomínios. O segundo pede a entrada na lista dos navegadores e exige 365 dias e os subdomínios |
-| `seguranca.nosniff` | Manda `X-Content-Type-Options: nosniff` |
-| `seguranca.referencia` | `Referrer-Policy`: vazia, `no-referrer`, `same-origin`, `strict-origin` ou `strict-origin-when-cross-origin` |
-| `seguranca.esconder_servidor` | Tira `X-Powered-By`, `X-AspNet-Version` e `X-AspNetMvc-Version` da resposta do destino. O `Server` dele nunca aparece, com ou sem esta opção |
+| `versao` | Changes on every save of the options or the destination. Send it back in the `PUT` |
+| `destino` | The main destination. Empty when `sem_regra` or `pagina` is not empty |
+| `opcoes.cloudflare` | Empty, `confiar` or `exigir`. See below |
+| `opcoes.outros` | Up to 7 destinations that share hits with `destino`, all `http` or all `https` |
+| `opcoes.balanceamento` | How the destinations share hits: empty, `peso`, `menos_conexoes`, `mesmo_servidor` or `reserva`. See below. Without `outros`, it goes back to empty on save |
+| `opcoes.pesos` | Only with `peso`: a whole number from 1 to 100 for each destination, first the one for `destino` and then those for `outros`, in order. In the other types, it goes back to an empty list on save |
+| `opcoes.regras` | Up to 20, in any order: the most specific one applies |
+| `opcoes.sem_regra` | What to do with whatever matches no rule: empty (goes to `destino`), `403` or `404` |
+| `opcoes.cabecalhos` | Up to 20, for `destino`. Those in `regras[].cabecalhos` go only to that rule's destination |
+| `cabecalhos[].valor` | Up to 2000 characters without accents. Always `null` when `secreto` is `true` |
+| `opcoes.pagina` | HTML of up to 64 KB that the proxy shows instead of `destino` |
+| `senha.valor` | Always `null` when read |
+| `seguranca.hsts_dias` | For how many days the browser only opens the site with HTTPS, up to 730. `0` turns it off. It is hard to undo: whoever has already visited stays that way until the period ends |
+| `seguranca.hsts_subdominios`, `seguranca.hsts_preload` | The first extends to subdomains. The second asks to be included in the browsers' list and requires 365 days and the subdomains |
+| `seguranca.nosniff` | Sends `X-Content-Type-Options: nosniff` |
+| `seguranca.referencia` | `Referrer-Policy`: empty, `no-referrer`, `same-origin`, `strict-origin` or `strict-origin-when-cross-origin` |
+| `seguranca.esconder_servidor` | Removes `X-Powered-By`, `X-AspNet-Version` and `X-AspNetMvc-Version` from the destination's response. Its `Server` never appears, with or without this option |
 
-**Cloudflare na frente.** Em qualquer site, o IP do visitante vem do cabeçalho `CF-Connecting-IP` só quando a conexão parte de uma faixa da Cloudflare. Fora delas o cabeçalho é ignorado. Com `confiar`, o destino também recebe `CF-IPCountry`, só nesse caso: um que o visitante invente é descartado. `exigir` faz o mesmo e recusa com `403` quem não vem da Cloudflare. As faixas ficam em `proxy/nginx.conf`, com a origem e a data.
+**Cloudflare in front.** On any site, the visitor's IP comes from the `CF-Connecting-IP` header only when the connection comes from a Cloudflare range. Outside them the header is ignored. With `confiar`, the destination also receives `CF-IPCountry`, only in that case: one that a visitor makes up is discarded. `exigir` does the same and refuses with `403` anyone who does not come from Cloudflare. The ranges are in `proxy/nginx.conf`, with their source and date.
 
-`exigir` não quer dizer "só pela minha conta": as faixas são de toda a Cloudflare e outro cliente dela pode apontar um domínio para este servidor. Use também a senha. Se o destino já confere um cabeçalho secreto que a sua conta manda, mantenha essa conferência.
+`exigir` does not mean "only through my account": the ranges belong to all of Cloudflare and another of its customers can point a domain at this server. Use the password as well. If the destination already checks a secret header that your account sends, keep that check.
 
-**Regras por caminho.** Com `exata`, a regra vale só para aquele caminho: `/api` não inclui `/api/` nem `/api/x`. Sem ela, vale para o caminho e tudo abaixo dele, mas não para `/apis`. O caminho aceita letras sem acento, números, `.`, `-`, `_` e `~`. `tirar_prefixo` só vale sem `exata`: com `/api`, o destino recebe `/x` no lugar de `/api/x`.
+**Path rules.** With `exata`, the rule applies only to that path: `/api` does not include `/api/` or `/api/x`. Without it, it applies to the path and everything below it, but not to `/apis`. The path accepts letters without accents, numbers, `.`, `-`, `_` and `~`. `tirar_prefixo` only applies without `exata`: with `/api`, the destination receives `/x` instead of `/api/x`.
 
-Em um site com regras, o proxy recusa o pedido que o destino poderia ler diferente dele, para ninguém escapar da regra. Recebem `400`: barra dupla, `.` ou `..` como parte do caminho, parte terminada em ponto ou espaço, `\`, `;`, `#`, letra com acento sem codificar e estes caracteres codificados com `%`: letra sem acento, número, `-`, `.`, `_`, `/`, `\`, `;`, `#`, `?`, `%` e os de controle. Um aplicativo que usa `%2F` ou `%25` no caminho não funciona em um site com regras. Na parte depois do `?` tudo é aceito. Os cabeçalhos do visitante que alguns destinos leem no lugar do caminho, como `X-Original-URL` e `X-Rewrite-URL`, são descartados. O caminho de uma regra escrito com outras maiúsculas recebe `404`.
+On a site with rules, the proxy refuses a request that the destination could read differently from it, so that nobody escapes the rule. These get `400`: double slash, `.` or `..` as part of the path, a part ending in a dot or space, `\`, `;`, `#`, an accented letter without encoding and these characters encoded with `%`: letter without accent, number, `-`, `.`, `_`, `/`, `\`, `;`, `#`, `?`, `%` and the control characters. An application that uses `%2F` or `%25` in the path does not work on a site with rules. In the part after the `?` everything is accepted. Visitor headers that some destinations read in place of the path, such as `X-Original-URL` and `X-Rewrite-URL`, are discarded. A rule's path written with different upper and lower case gets `404`.
 
-**Senha antes de abrir.** O navegador pede usuário e senha antes de qualquer página, e o que a pessoa digita não segue para o destino. O usuário aceita até 64 letras sem acento, números, `.`, `-`, `_` e `@`. A senha tem de 12 a 72 letras sem acento, números ou símbolos. Fica guardado só um hash bcrypt, que não volta em nenhuma resposta. O proxy confere a senha em cada pedido e aceita 20 por segundo de um IP e 300 por segundo no site, com folga para uma página com muitos arquivos. Em IPv6, uma rede `/64` conta como um IP. Acima disso responde `429`. O limite do site só protege o processador: poucas máquinas não conseguem trancar quem sabe a senha. Uma tentativa errada aparece no tráfego com o status `401`, sem o usuário nem a senha. O pedido sem senha não aparece. Com `sem_regra`, um caminho sem regra recebe `403` ou `404` antes de a senha ser pedida.
+**Password before opening.** The browser asks for username and password before any page, and what the person types does not go on to the destination. The username accepts up to 64 letters without accents, numbers, `.`, `-`, `_` and `@`. The password has 12 to 72 letters without accents, numbers or symbols. Only a bcrypt hash is stored, and it is never returned in any response. The proxy checks the password on every request and accepts 20 per second from one IP and 300 per second on the site, with slack for a page with many files. In IPv6, a `/64` network counts as one IP. Above that it answers `429`. The site limit only protects the processor: a few machines cannot lock out someone who knows the password. A wrong attempt appears in the traffic with status `401`, without the username or the password. A request without a password does not appear. With `sem_regra`, a path without a rule gets `403` or `404` before the password is asked for.
 
-**Página fixa.** O proxy responde a qualquer caminho com a página, sem usar um destino. Ela funciona com a senha e com as regras por caminho, que continuam levando ao destino delas. O navegador só aceita o estilo de dentro da página e imagens `data:`: script, formulário e arquivos de outro lugar são bloqueados.
+**Static page.** The proxy answers any path with the page, without using a destination. It works with the password and with path rules, which still lead to their destinations. The browser only accepts styling from inside the page and `data:` images: scripts, forms and files from elsewhere are blocked.
 
-**Mais de um destino.** `balanceamento` diz como eles dividem os hits. O nginx não testa os destinos por conta própria: ele descobre a falha com um hit de verdade. Depois de duas falhas seguidas, o destino fica 30 segundos sem receber hits. Quando não consegue falar com um, o proxy tenta outro, mas nunca repete um pedido que muda dados, como um `POST`, depois de começar a mandá-lo. Um destino que aceita a conexão e demora não é trocado, nem o que responde com um erro como `503`: o visitante recebe esse erro.
+**More than one destination.** `balanceamento` says how they share the hits. nginx does not test the destinations on its own: it finds out about a failure through a real hit. After two failures in a row, the destination goes 30 seconds without receiving hits. When it cannot talk to one, the proxy tries another, but never repeats a request that changes data, such as a `POST`, after starting to send it. A destination that accepts the connection and is slow is not swapped, nor is one that answers with an error such as `503`: the visitor receives that error.
 
-| `balanceamento` | Como divide |
+| `balanceamento` | How it shares |
 |---|---|
-| vazio | Rodízio: um hit para cada destino, na ordem |
-| `peso` | Rodízio em que cada destino recebe hits na proporção do peso dele. Com `[3, 1]`, o principal recebe 3 de cada 4 |
-| `menos_conexoes` | O hit vai para o destino com menos conexões abertas |
-| `mesmo_servidor` | O primeiro hit segue o rodízio e um cookie mantém o visitante naquele destino |
-| `reserva` | O principal atende tudo. Os de `outros` só recebem hits quando ele não responde, em rodízio entre eles. Um erro como `503` conta como resposta |
+| empty | Round robin: one hit to each destination, in order |
+| `peso` | Round robin in which each destination receives hits in proportion to its weight. With `[3, 1]`, the main one receives 3 out of 4 |
+| `menos_conexoes` | The hit goes to the destination with the fewest open connections |
+| `mesmo_servidor` | The first hit follows round robin and a cookie keeps the visitor on that destination |
+| `reserva` | The main one serves everything. Those in `outros` only receive hits when it does not answer, round robin among them. An error such as `503` counts as an answer |
 
-Fora de `mesmo_servidor` e `reserva`, uma pessoa pode cair em um destino diferente a cada pedido: o login precisa valer em todos.
+Outside `mesmo_servidor` and `reserva`, a person may land on a different destination on each request: the login has to be valid on all of them.
 
-O cookie de `mesmo_servidor` chama `__Host-destino-` mais um código do endereço do site. Ele vale até o navegador fechar, só por HTTPS e fora do alcance de scripts (`Secure`, `HttpOnly`, `SameSite=Lax`). O valor é a posição do destino na lista, nunca o endereço dele: mudar a ordem ou remover um destino pode levar o visitante para outro. O proxy manda o cookie em toda resposta do destino. Um cache na frente do site pode deixar de guardar essas respostas. Se o destino do visitante cai, outro atende e o cookie passa a apontar para ele.
+The `mesmo_servidor` cookie is called `__Host-destino-` plus a code of the site address. It lasts until the browser closes, over HTTPS only and out of reach of scripts (`Secure`, `HttpOnly`, `SameSite=Lax`). The value is the destination's position in the list, never its address: changing the order or removing a destination may take the visitor to another one. The proxy sends the cookie on every response from the destination. A cache in front of the site may stop storing those responses. If the visitor's destination goes down, another one serves and the cookie starts pointing to it.
 
-Por causa do `SameSite=Lax`, o navegador não manda o cookie em um `POST` que vem de outro site. Um login externo que volta por `POST`, como alguns de SAML e OpenID Connect, pode cair em um destino diferente do que começou o login e falhar. Se for o caso, prefira a volta por `GET` ou guarde o login em um lugar comum a todos os destinos.
+Because of `SameSite=Lax`, the browser does not send the cookie on a `POST` coming from another site. An external login that returns by `POST`, such as some SAML and OpenID Connect ones, may land on a destination different from the one that started the login and fail. If so, prefer the return by `GET` or keep the login in a place common to all destinations.
 
-**Cabeçalhos para o destino.** O do visitante com o mesmo nome é descartado, também quando vem com `_` no lugar de `-`, e nunca chega a nenhum destino do site. O nome aceita letras sem acento, números e hífen. Os que o proxy controla são recusados: `Host`, `Connection`, `X-Real-IP`, `Forwarded`, os que começam com `X-Forwarded-`, `CF-`, `Proxy-` ou `Sec-WebSocket-` e os da conexão. A exceção é `X-Forwarded-Prefix`.
+**Headers to the destination.** A visitor header with the same name is discarded, also when it comes with `_` instead of `-`, and never reaches any destination of the site. The name accepts letters without accents, numbers and hyphen. Those the proxy controls are refused: `Host`, `Connection`, `X-Real-IP`, `Forwarded`, those starting with `X-Forwarded-`, `CF-`, `Proxy-` or `Sec-WebSocket-` and the connection ones. The exception is `X-Forwarded-Prefix`.
 
-Um valor secreto fica cifrado no banco e nunca volta em nenhuma resposta. No servidor, o arquivo do nginx que o contém tem a mesma proteção das chaves dos certificados. Um gestor não troca o destino de um site que manda um valor secreto para ele: recebe `403`.
+A secret value is stored encrypted in the database and is never returned in any response. On the server, the nginx file that contains it has the same protection as the certificate keys. A manager cannot change the destination of a site that sends a secret value to it: they get `403`.
 
 ### `PUT /api/sites/{id}/opcoes`
 
-Só administrador. Troca todas as opções e o destino principal de uma vez. Mande o corpo inteiro, no formato de `GET /api/sites/{id}/opcoes`, com a `versao` que veio nele: o que faltar é desligado. Um cabeçalho secreto com `valor` `null` mantém o guardado, desde que esteja no mesmo lugar, com o mesmo nome e continue secreto. A `senha` com `valor` `null` mantém a guardada, também com outro `usuario`, e `senha` `null` deixa o site abrir sem pedir.
+Administrator only. Replaces all the options and the main destination at once. Send the whole body, in the format of `GET /api/sites/{id}/opcoes`, with the `versao` that came in it: whatever is missing is turned off. A secret header with `valor` `null` keeps the stored one, as long as it is in the same place, has the same name and remains secret. `senha` with `valor` `null` keeps the stored one, also with another `usuario`, and `senha` `null` lets the site open without asking.
 
-Resposta `202`: `{"id": 1}`. Acompanhe em `GET /api/sites/{id}/etapas`. Se o nginx recusar, o site continua como estava. Em um site `nao_publicado`, as opções valem na próxima tentativa.
+Response `202`: `{"id": 1}`. Follow it in `GET /api/sites/{id}/etapas`. If nginx refuses, the site stays as it was. On a `nao_publicado` site, the options apply on the next attempt.
 
-Se as opções ou o destino mudaram depois de `versao`, a resposta é `409` com `mudou` e nada é gravado. Leia de novo, junte as mudanças e repita:
+If the options or the destination changed after `versao`, the response is `409` with `mudou` and nothing is saved. Read again, merge the changes and repeat:
 
 ```json
 {"erro": "as opções do site mudaram enquanto você as editava", "acao": "Abra as opções de novo, confira e repita a mudança.", "mudou": true}
 ```
 
-Outros erros: `404`, `409` (mudança em andamento), `503` e `422`, com `campo` no formato do corpo, como `destino` ou `regras.0.caminho`:
+Other errors: `404`, `409` (change in progress), `503` and `422`, with `campo` in the format of the body, such as `destino` or `regras.0.caminho`:
 
 ```json
 {"erro": "falta o destino do site", "acao": "Digite o IP e a porta, como 192.168.0.10:3000.", "campo": "destino"}
@@ -859,33 +861,33 @@ Outros erros: `404`, `409` (mudança em andamento), `503` e `422`, com `campo` n
 
 ### `PUT /api/sites/{id}/certificado`
 
-Só administrador. Leva o site para outro certificado. Ele continua no ar com o atual até o novo ser conferido. O antigo é apagado quando nenhum site o usa, se não foi cadastrado à mão.
+Administrator only. Moves the site to another certificate. It stays online with the current one until the new one is checked. The old one is deleted when no site uses it, if it was not added by hand.
 
-Para o de todos os subdomínios, emitido se ainda não existir:
+For the all subdomains one, issued if it does not exist yet:
 
 ```json
 {"certificado": "todos"}
 ```
 
-Para um certificado da lista que já vale para o endereço:
+For a certificate from the list that is already valid for the address:
 
 ```json
 {"certificado_id": 2}
 ```
 
-Mande um dos dois. Resposta `202`: `{"id": 1}`. Acompanhe em `GET /api/sites/{id}/etapas`. Se falhar, o certificado anterior continua valendo. Um certificado emitido que não chegou ao nginx fica guardado para a próxima tentativa. Em um site `nao_publicado`, a escolha vale na próxima tentativa de publicar.
+Send one of the two. Response `202`: `{"id": 1}`. Follow it in `GET /api/sites/{id}/etapas`. If it fails, the previous certificate stays valid. An issued certificate that did not reach nginx is kept for the next attempt. On a `nao_publicado` site, the choice applies on the next attempt to publish.
 
-Erros: `404` (site ou certificado), `409` (o site já usa esse certificado ou tem mudança em andamento), `422` (corpo sem escolha válida, certificado vencido ou que não atende o endereço, nenhum token), `502`, `503`.
+Errors: `404` (site or certificate), `409` (the site already uses this certificate or has a change in progress), `422` (body without a valid choice, certificate expired or not covering the address, no token), `502`, `503`.
 
 ### `DELETE /api/sites/{id}`
 
-Só administrador. Remove do nginx e do painel. O certificado e os arquivos dele são apagados quando nenhum outro site os usa, se ele não foi cadastrado à mão. Sem corpo. Resposta `202`: `{"id": 1}`. Se falhar, o site continua na lista, com `causa`. Erros: `404`, `409` (mudança em andamento), `503`.
+Administrator only. Removes it from nginx and from the panel. The certificate and its files are deleted when no other site uses them, if it was not added by hand. No body. Response `202`: `{"id": 1}`. If it fails, the site stays on the list, with `causa`. Errors: `404`, `409` (change in progress), `503`.
 
 ### `POST /api/sites/{id}/dns`
 
-Confere de novo se o DNS de um site no ar aponta para este servidor ou para a Cloudflare. Sem corpo. Pode demorar até 30 segundos. Não muda o site e funciona depois de o painel reiniciar.
+Checks again whether the DNS of an online site points to this server or to Cloudflare. No body. Can take up to 30 seconds. Does not change the site and works after the panel restarts.
 
-Resposta `200`, também quando o DNS não aponta: a etapa `dns`, igual à de `GET /api/sites/{id}/etapas`.
+Response `200`, also when the DNS does not point: the `dns` step, same as in `GET /api/sites/{id}/etapas`.
 
 ```json
 {
@@ -901,24 +903,24 @@ Resposta `200`, também quando o DNS não aponta: a etapa `dns`, igual à de `GE
 }
 ```
 
-- `estado` é `concluida` ou `aviso`. Um `aviso` sem `registro` quer dizer que a conferência falhou ou que o A está certo e um AAAA aponta para outro lugar: mostre a `causa`.
-- Se a última operação do site tem a etapa `dns`, ela passa a mostrar este resultado.
+- `estado` is `concluida` or `aviso`. An `aviso` without `registro` means that the check failed or that the A record is right and an AAAA points elsewhere: show the `causa`.
+- If the site's last operation has the `dns` step, it now shows this result.
 
-Erros: `404`, `409` (o site não está no ar ou já tem uma conferência em andamento).
+Errors: `404`, `409` (the site is not online or already has a check in progress).
 
-## Certificados
+## Certificates
 
-Um certificado atende um ou mais sites. O emitido é de um endereço só ou de `*.dominio` e `dominio`. O enviado tem os nomes que vieram nele.
+A certificate covers one or more sites. An issued one is for a single address or for `*.dominio` and `dominio`. An uploaded one has the names that came in it.
 
-| `origem` | De onde veio | Renova sozinho | Quando sai |
+| `origem` | Where it came from | Renews on its own | When it goes away |
 |---|---|---|---|
-| `site` | Emitido ao adicionar um site ou trocar o certificado dele | Sim | Com o último site dele |
-| `pedido` | `POST /api/certificados` | Sim, mesmo sem site | Só com `DELETE /api/certificados/{id}` |
-| `enviado` | `POST /api/certificados/enviado` | Nunca | Só com `DELETE /api/certificados/{id}` |
+| `site` | Issued when adding a site or changing its certificate | Yes | With its last site |
+| `pedido` | `POST /api/certificados` | Yes, even without a site | Only with `DELETE /api/certificados/{id}` |
+| `enviado` | `POST /api/certificados/enviado` | Never | Only with `DELETE /api/certificados/{id}` |
 
 ### `GET /api/certificados`
 
-Só administrador. Primeiro os que têm problema, depois os que vencem antes.
+Administrator only. First those with problems, then those that expire sooner.
 
 ```json
 {
@@ -948,43 +950,43 @@ Só administrador. Primeiro os que têm problema, depois os que vencem antes.
 }
 ```
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `nomes` | O primeiro é o que identifica o certificado. Os com asterisco vêm antes |
-| `origem` | Ver a tabela acima |
-| `estado` | `em_dia`, `renovando` (pedida ou em andamento), `falhou` (há uma `causa`), `vencendo` (enviado que ainda vale e está perto do fim, com `causa`: a 30 dias ou menos ou, se ele vale menos de 90, no último terço da validade), `sem_conta` (nenhuma conta da Cloudflare guardada atende o domínio, com `causa`) ou `esperando` (ainda não foi emitido ou não foi ao ar) |
-| `causa` | Por que a última emissão ou renovação falhou. Também quando venceu ou quando os arquivos se perderam. Pode vir junto de `renovando` |
-| `trocar_token` | `true` quando só um token novo resolve: `PUT /api/tokens/{id}` com o `token_id` ou, se ele for `0`, `POST /api/tokens` |
-| `inicio`, `fim` | Do que está em uso. `null` enquanto nunca foi ao ar |
-| `dias` | Dias inteiros até vencer. `0` no último dia, vencido ou sem datas |
-| `resta` | Quanto falta da validade, de 0 a 100. A validade costuma ser de 90 dias |
-| `token_id` | Token usado pela última vez. `0` no enviado e quando nenhuma conta guardada atende o domínio |
-| `sites` | Os que usam o certificado. Vazia nos cadastrados à mão que ninguém usa e quando ele foi emitido para uma troca que ainda não terminou |
+| `nomes` | The first is the one that identifies the certificate. Those with an asterisk come first |
+| `origem` | See the table above |
+| `estado` | `em_dia`, `renovando` (requested or in progress), `falhou` (there is a `causa`), `vencendo` (uploaded one that is still valid and near the end, with `causa`: 30 days or less or, if it is valid for less than 90, in the last third of its validity), `sem_conta` (no stored Cloudflare account covers the domain, with `causa`) or `esperando` (not issued yet or never went live) |
+| `causa` | Why the last issue or renewal failed. Also when it expired or when the files were lost. May come together with `renovando` |
+| `trocar_token` | `true` when only a new token solves it: `PUT /api/tokens/{id}` with the `token_id` or, if it is `0`, `POST /api/tokens` |
+| `inicio`, `fim` | Of the one in use. `null` while it has never gone live |
+| `dias` | Whole days until it expires. `0` on the last day, expired or without dates |
+| `resta` | How much of the validity is left, from 0 to 100. Validity is usually 90 days |
+| `token_id` | Token last used. `0` for an uploaded one and when no stored account covers the domain |
+| `sites` | Those that use the certificate. Empty for those added by hand that nobody uses and when it was issued for a change that has not finished yet |
 
-A renovação começa sozinha quando falta um terço da validade, uma vez por certificado. Ela usa a última conta que funcionou. Se a Cloudflare recusar, tenta as outras que leem o mesmo domínio. Ela troca todos os sites dele juntos. Se falhar, todos continuam com o atual e há nova tentativa em até um dia, ou em até uma hora se os arquivos do atual se perderam e os sites estão fora do ar.
+Renewal starts on its own when a third of the validity is left, once per certificate. It uses the last account that worked. If Cloudflare refuses, it tries the others that read the same domain. It switches all of the certificate's sites together. If it fails, all of them keep the current one and there is a new attempt within a day, or within an hour if the files of the current one were lost and the sites are offline.
 
 ### `POST /api/certificados`
 
-Só administrador. Pede um certificado sem precisar de um site.
+Administrator only. Requests a certificate without needing a site.
 
 ```json
 {"endereco": "exemplo.com.br", "certificado": "todos"}
 ```
 
-- `so_este`: um só para `endereco`.
-- `todos`: para `*.` seguido de `endereco` e para `endereco`. Diferente de `POST /api/sites`, o nome não sobe um nível.
+- `so_este`: one just for `endereco`.
+- `todos`: for `*.` followed by `endereco` and for `endereco`. Unlike `POST /api/sites`, the name does not go up one level.
 
-Resposta `202`:
+Response `202`:
 
 ```json
 {"id": 5, "guardado": false}
 ```
 
-A emissão começa em seguida, usa as mesmas 5 vagas e tenta de novo sozinha se falhar. Pedir de novo durante a emissão devolve o mesmo `id`, sem emitir outro. Acompanhe em `GET /api/certificados`.
+Issuing starts right after, uses the same 5 slots and retries on its own if it fails. Asking again during issuing returns the same `id`, without issuing another. Follow it in `GET /api/certificados`.
 
-Resposta `200` com `guardado` em `true`: um certificado com esses mesmos nomes já valia por causa de um site. Nada é emitido. A `origem` dele muda de `site` para `pedido` e ele fica quando o site sair.
+Response `200` with `guardado` set to `true`: a certificate with these same names was already valid because of a site. Nothing is issued. Its `origem` changes from `site` to `pedido` and it stays when the site goes away.
 
-Quando nenhuma conta da Cloudflare atende o domínio, a resposta é `422` com `campo`. Peça o token, salve com `POST /api/tokens` e repita o pedido:
+When no Cloudflare account covers the domain, the response is `422` with `campo`. Ask for the token, save it with `POST /api/tokens` and repeat the request:
 
 ```json
 {
@@ -994,11 +996,11 @@ Quando nenhuma conta da Cloudflare atende o domínio, a resposta é `422` com `c
 }
 ```
 
-Erros: `409` (limite ou um certificado que vale já atende esses nomes, citado em `erro`), `422` (escolha inválida ou endereço inválido, este com `campo` `endereco`), `502`. Um enviado não impede o pedido: é assim que um site passa para um que renova, com `PUT /api/sites/{id}/certificado` em seguida.
+Errors: `409` (limit or a valid certificate already covers these names, mentioned in `erro`), `422` (invalid choice or invalid address, the latter with `campo` `endereco`), `502`. An uploaded one does not block the request: this is how a site moves to one that renews, with `PUT /api/sites/{id}/certificado` next.
 
 ### `POST /api/certificados/enviado`
 
-Só administrador. Confere e guarda um certificado próprio, em PEM. O corpo vai até 64 KB. Mande primeiro com `salvar` em `false`, mostre o que voltou e só então repita com `true`.
+Administrator only. Checks and stores your own certificate, in PEM. The body goes up to 64 KB. Send first with `salvar` set to `false`, show what came back and only then repeat with `true`.
 
 ```json
 {
@@ -1010,12 +1012,12 @@ Só administrador. Confere e guarda um certificado próprio, em PEM. O corpo vai
 }
 ```
 
-- `certificado`: o do site e os intermediários, em qualquer ordem. Até 10 blocos.
-- `chave`: PKCS#1, PKCS#8 ou EC, sem senha. RSA de 2048 a 8192 bits, ECDSA P-256 ou P-384.
-- `trocar`: `0` cadastra um novo. O número de um `enviado` põe este no lugar dele em todos os sites, sem tirar nenhum do ar. Se o nginx recusar, volta o anterior.
-- `confirmar`: aceita o `aviso`.
+- `certificado`: the site's and the intermediates, in any order. Up to 10 blocks.
+- `chave`: PKCS#1, PKCS#8 or EC, without a passphrase. RSA from 2048 to 8192 bits, ECDSA P-256 or P-384.
+- `trocar`: `0` adds a new one. The number of an `enviado` puts this one in its place on all sites, without taking any offline. If nginx refuses, the previous one comes back.
+- `confirmar`: accepts the `aviso`.
 
-Resposta `200` com `salvar` em `false`, sem gravar nada:
+Response `200` with `salvar` set to `false`, without saving anything:
 
 ```json
 {
@@ -1028,13 +1030,13 @@ Resposta `200` com `salvar` em `false`, sem gravar nada:
 }
 ```
 
-`avisa_em` é quando o painel começa a pedir um novo. Pode já ter passado.
+`avisa_em` is when the panel starts asking for a new one. It may already be past.
 
-`aviso` é `null` ou uma `causa`: os navegadores podem não confiar, porque o certificado é autoassinado, é de uma autoridade própria ou falta um intermediário. Mostre e peça a confirmação. Sem `confirmar`, salvar recebe `428` com o mesmo texto.
+`aviso` is `null` or a `causa`: browsers may not trust it, because the certificate is self-signed, is from a private authority or an intermediate is missing. Show it and ask for confirmation. Without `confirmar`, saving gets `428` with the same text.
 
-Resposta `200` com `salvar` em `true`: `{"id": 6}`. Uma troca espera o nginx e pode passar de 30 segundos.
+Response `200` with `salvar` set to `true`: `{"id": 6}`. A replacement waits for nginx and can take more than 30 seconds.
 
-O que não serve recebe `422` com `campo`, que é `certificado` ou `chave`:
+Whatever will not do gets `422` with `campo`, which is `certificado` or `chave`:
 
 ```json
 {
@@ -1044,23 +1046,23 @@ O que não serve recebe `422` com `campo`, que é `certificado` ou `chave`:
 }
 ```
 
-Outros erros: `404` (`trocar` não é de um enviado), `409` (limite), `500` (o nginx recusou ou falta espaço em disco), `503` (fila cheia ou painel parando). Uma troca que deixaria um site sem certificado recebe `422` no campo `certificado`, com os endereços que ficariam de fora.
+Other errors: `404` (`trocar` is not an uploaded one), `409` (limit), `500` (nginx refused or disk space is missing), `503` (queue full or panel stopping). A replacement that would leave a site without a certificate gets `422` in the `certificado` field, with the addresses that would be left out.
 
 ### `DELETE /api/certificados/{id}`
 
-Só administrador. Remove um certificado que nenhum site usa, com os arquivos dele. Sem corpo. Resposta `200`: `{"id": 6}`. Erros: `404`, `409` (há site usando ou mudando para ele).
+Administrator only. Removes a certificate that no site uses, with its files. No body. Response `200`: `{"id": 6}`. Errors: `404`, `409` (a site is using it or moving to it).
 
 ### `POST /api/certificados/{id}/renovar`
 
-Só administrador. Renova agora, mesmo longe do prazo. Sem corpo. Resposta `202`: `{"id": 2}`. Acompanhe em `GET /api/certificados`: `estado` fica `renovando` até terminar.
+Administrator only. Renews now, even far from the deadline. No body. Response `202`: `{"id": 2}`. Follow it in `GET /api/certificados`: `estado` stays `renovando` until it finishes.
 
-Emite outro certificado e conta no limite semanal da Let's Encrypt. Um já emitido que não chegou ao nginx é aproveitado.
+Issues another certificate and counts toward Let's Encrypt's weekly limit. An already issued one that did not reach nginx is reused.
 
-Erros: `404`, `409` (nenhum site no ar usa o certificado e ele não é `pedido`, já está sendo renovado ou é `enviado`).
+Errors: `404`, `409` (no online site uses the certificate and it is not `pedido`, it is already being renewed or it is `enviado`).
 
-## Eventos
+## Events
 
-`GET /api/sites/{id}/etapas` e `GET /api/visitas` são fluxos `text/event-stream`, para o `EventSource`:
+`GET /api/sites/{id}/etapas` and `GET /api/visitas` are `text/event-stream` streams, for `EventSource`:
 
 ```js
 const fluxo = new EventSource("/api/visitas");
@@ -1068,13 +1070,13 @@ fluxo.addEventListener("visita", (e) => mostrar(JSON.parse(e.data)));
 fluxo.addEventListener("sessao", () => { fluxo.close(); abrirEntrada(); });
 ```
 
-- Use `addEventListener` com o nome do evento: `onmessage` não recebe nada.
-- A cada 20 segundos vai um comentário de sinal de vida, que o `EventSource` ignora.
-- A sessão, o papel e o site são conferidos antes de cada evento e a cada sinal de vida. Quando a pessoa perde o acesso pelo painel, o fluxo termina na hora.
-- Se a queda for só de rede, o `EventSource` reconecta sozinho e recebe o estado atual primeiro.
-- Um erro antes do início do fluxo (`401`, `403`, `404` ou `503`) vem no formato comum. O `EventSource` para e chama `onerror`, sem mostrar o corpo.
+- Use `addEventListener` with the event name: `onmessage` receives nothing.
+- Every 20 seconds a keep-alive comment is sent, which `EventSource` ignores.
+- The session, the role and the site are checked before each event and on each keep-alive. When the person loses access through the panel, the stream ends immediately.
+- If the drop is only a network one, `EventSource` reconnects on its own and receives the current state first.
+- An error before the stream starts (`401`, `403`, `404` or `503`) comes in the usual format. `EventSource` stops and calls `onerror`, without showing the body.
 
-Evento `sessao`, nos dois fluxos, quando a sessão termina ou o papel muda. Depois dele o servidor fecha:
+`sessao` event, in both streams, when the session ends or the role changes. After it the server closes:
 
 ```json
 {"erro": "a sessão terminou", "acao": "Entre de novo com a senha.", "detalhe": ""}
@@ -1082,7 +1084,7 @@ Evento `sessao`, nos dois fluxos, quando a sessão termina ou o papel muda. Depo
 
 ### `GET /api/sites/{id}/etapas`
 
-Evento `etapas`, com o estado completo da última operação do site. O primeiro vem na hora e os outros a cada mudança.
+`etapas` event, with the full state of the site's last operation. The first comes right away and the others on each change.
 
 ```json
 {
@@ -1109,27 +1111,27 @@ Evento `etapas`, com o estado completo da última operação do site. O primeiro
 }
 ```
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `operacao` | `publicar`, `mudar_destino`, `mudar_opcoes`, `mudar_certificado`, `pausar`, `continuar` ou `remover` |
-| `situacao` | `andamento`, `concluida` ou `falhou` |
-| `etapas[].nome` | Publicar: `destino`, `certificado`, `publicacao` e `dns`. Mudar destino, mudar opções e continuar: `destino` e `publicacao`. Mudar certificado: `certificado` e `publicacao`. Pausar: `publicacao`. Remover: `remocao`. Com o site em pausa, `destino` sai da lista |
-| `etapas[].estado` | `espera`, `andamento`, `concluida`, `aviso` ou `erro` |
-| `etapas[].ms` | Tempo de resposta, só em `destino` |
-| `etapas[].registro` | Registro a criar no DNS, só em `dns` e só quando ele não aponta para o servidor. Fica `null`, com `aviso` e `causa`, quando o A está certo e um AAAA aponta para outro lugar: o que resolve é apagar o AAAA |
-| `causa` | Preenchida quando `situacao` é `falhou` |
+| `operacao` | `publicar`, `mudar_destino`, `mudar_opcoes`, `mudar_certificado`, `pausar`, `continuar` or `remover` |
+| `situacao` | `andamento`, `concluida` or `falhou` |
+| `etapas[].nome` | Publish: `destino`, `certificado`, `publicacao` and `dns`. Change destination, change options and resume: `destino` and `publicacao`. Change certificate: `certificado` and `publicacao`. Pause: `publicacao`. Remove: `remocao`. With the site paused, `destino` leaves the list |
+| `etapas[].estado` | `espera`, `andamento`, `concluida`, `aviso` or `erro` |
+| `etapas[].ms` | Response time, only in `destino` |
+| `etapas[].registro` | Record to create in DNS, only in `dns` and only when it does not point to the server. It is `null`, with `aviso` and `causa`, when the A record is right and an AAAA points elsewhere: the fix is to delete the AAAA |
+| `causa` | Filled in when `situacao` is `falhou` |
 
-- Com todas as etapas em `espera`, a operação aguarda outra terminar na fila.
-- `aviso` não impede a publicação.
-- Depois de `concluida` ou `falhou`, feche o fluxo. Se ficar aberto, ele mostra a próxima operação do site.
-- Na remoção, depois do evento `concluida` o servidor pode fechar o fluxo. Feche o `EventSource`, senão ele tenta reconectar e recebe `404`.
-- `etapas` vem vazia quando o painel reiniciou depois da última operação. Use `situacao` e `causa`.
+- With all steps in `espera`, the operation is waiting for another one in the queue to finish.
+- `aviso` does not prevent publication.
+- After `concluida` or `falhou`, close the stream. If it stays open, it shows the site's next operation.
+- On removal, after the `concluida` event the server may close the stream. Close the `EventSource`, otherwise it tries to reconnect and gets `404`.
+- `etapas` comes empty when the panel restarted after the last operation. Use `situacao` and `causa`.
 
 ### `GET /api/visitas`
 
-Cada pedido que chega a um site é um hit. Nos nomes da API ele se chama `visita`.
+Each request that reaches a site is a hit. In the API names it is called `visita`.
 
-Evento `recentes`, ao abrir, com até 50 hits das últimas 24 horas, o mais novo primeiro. Vem de novo, com a lista vazia, quando um administrador zera os dados de hits:
+`recentes` event, on opening, with up to 50 hits from the last 24 hours, newest first. It comes again, with an empty list, when an administrator clears the hit data:
 
 ```json
 [
@@ -1151,7 +1153,7 @@ Evento `recentes`, ao abrir, com até 50 hits das últimas 24 horas, o mais novo
 ]
 ```
 
-Evento `visita`, a cada hit novo, com os mesmos campos. Só nele `posicao` pode vir preenchida:
+`visita` event, on each new hit, with the same fields. Only in this one can `posicao` come filled in:
 
 ```json
 {
@@ -1171,32 +1173,32 @@ Evento `visita`, a cada hit novo, com os mesmos campos. Só nele `posicao` pode 
 }
 ```
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `pais` | Código ISO 3166 de duas letras maiúsculas, como `BR`. `local`: "Rede local". Vazio: "Desconhecido" |
-| `cidade` | Nome em inglês, como está na base, sem o bairro. O painel não a guarda: acha pelo IP a cada resposta, também para hits antigos. Vazia quando não se sabe, sempre que `pais` é `local` ou vazio e quando a base de agora diz outro país para o IP. É texto de fora: mostre como texto |
-| `estado` | Estado, província ou região, com as mesmas regras de `cidade`. No Brasil, "Federal District" vem como "Distrito Federal". Pode ter o mesmo nome da cidade |
-| `posicao` | Latitude e longitude arredondadas para 1 grau, em números inteiros, para o arco no globo. O painel não as guarda. `null` em `recentes` e em `GET /api/trafego`, sempre que `pais` é `local` ou vazio e quando a base não tem a posição. Sem ela, não desenhe o arco |
+| `pais` | ISO 3166 code of two upper case letters, such as `BR`. `local`: "Local network". Empty: "Unknown" |
+| `cidade` | Name in English, as in the database, without the neighborhood. The panel does not store it: it looks it up by IP on each response, also for old hits. Empty when unknown, always when `pais` is `local` or empty and when the current database gives another country for the IP. It is outside text: show it as text |
+| `estado` | State, province or region, with the same rules as `cidade`. In Brazil, "Federal District" comes as "Distrito Federal". It may have the same name as the city |
+| `posicao` | Latitude and longitude rounded to 1 degree, in whole numbers, for the arc on the globe. The panel does not store them. `null` in `recentes` and in `GET /api/trafego`, always when `pais` is `local` or empty and when the database does not have the position. Without it, do not draw the arc |
 
-Em pico de tráfego a lista ao vivo pode pular hits: os números certos são os do resumo. Depois de reconectar, `recentes` vem de novo: troque a lista em vez de somar. O `id` recomeça do 1 quando a lista de hits fica vazia: um `id` menor que os anteriores não quer dizer hit velho.
+At traffic peaks the live list may skip hits: the correct numbers are those of the summary. After reconnecting, `recentes` comes again: replace the list instead of adding to it. `id` starts again from 1 when the hit list becomes empty: an `id` smaller than earlier ones does not mean an old hit.
 
-O país, o estado e a cidade vêm da base DB-IP City Lite, consultada no próprio servidor. Sem a base, `pais` só vem `local` ou vazio nos hits novos e `cidade` e `estado` vêm vazios em todos. Hits gravados antes de o painel saber o país ficam como Desconhecido.
+Country, state and city come from the DB-IP City Lite database, looked up on the server itself. Without the database, `pais` only comes as `local` or empty on new hits and `cidade` and `estado` come empty on all. Hits saved before the panel knew the country remain Unknown.
 
-Para estatísticas futuras, o painel guarda por 1 ano quantos hits cada site teve em cada dia (UTC), por país e estado. É só a contagem, sem IP, cidade nem caminho. Nenhuma rota mostra esses números ainda. A contagem de visitantes, que tem a cidade, está em `GET /api/mapa`.
+For future statistics, the panel keeps for 1 year how many hits each site had on each day (UTC), by country and state. It is only the count, with no IP, city or path. No route shows these numbers yet. The visitor count, which has the city, is in `GET /api/mapa`.
 
-A licença da base exige o crédito em Configurações, com o link: [IP Geolocation by DB-IP](https://db-ip.com).
+The database license requires the credit in Settings, with the link: [IP Geolocation by DB-IP](https://db-ip.com).
 
 ### `DELETE /api/visitas`
 
-Só administrador. Apaga a lista de hits, os totais por hora, os países, a contagem diária por estado e a de visitantes, de todos os sites, sem volta. Quem já tinha contado hoje conta de novo. Sites, certificados, usuários e o registro de mudanças continuam. Cópias de segurança já feitas ainda têm os dados antigos. Hits que chegam durante ou depois contam normalmente. Sem corpo.
+Administrator only. Deletes the hit list, the hourly totals, the countries, the daily count by state and the visitor count, for all sites, with no way back. Whoever had already been counted today counts again. Sites, certificates, users and the change log remain. Backup copies already made still have the old data. Hits that arrive during or after count normally. No body.
 
-Resposta `200`: `{"zeradas": true}`. Os canais de `GET /api/visitas` abertos recebem `recentes` com `[]`.
+Response `200`: `{"zeradas": true}`. Open `GET /api/visitas` channels receive `recentes` with `[]`.
 
-## Tráfego
+## Traffic
 
 ### `GET /api/trafego`
 
-Os hits das últimas 24 horas dos sites que a pessoa alcança, o mais novo primeiro, 50 por vez. O painel guarda no máximo os 200 mil mais recentes. Exemplo com tudo: `GET /api/trafego?erro=1&fora=1&site=app.exemplo.com.br&antes=1798293931482-42`.
+The hits of the last 24 hours for the sites the person can reach, newest first, 50 at a time. The panel keeps at most the 200 thousand most recent. Example with everything: `GET /api/trafego?erro=1&fora=1&site=app.exemplo.com.br&antes=1798293931482-42`.
 
 ```json
 {
@@ -1222,30 +1224,30 @@ Os hits das últimas 24 horas dos sites que a pessoa alcança, o mais novo prime
 }
 ```
 
-Os filtros são opcionais e se somam:
+The filters are optional and add up:
 
-| Parâmetro | O que traz |
+| Parameter | What it returns |
 |---|---|
-| `erro=1` | Só os com status 500 ou maior, menos os com `pausa`, os mesmos que ficam fora de `sem_erro` no resumo |
-| `site=ENDERECO` | Só os desse endereço, escrito como em `GET /api/resumo`. Site que não existe ou não foi liberado para a pessoa: lista vazia |
-| `fora=1` | Só os de um país conhecido diferente do país do servidor. Rede local e Desconhecido não entram |
-| `antes=CURSOR` | A página seguinte: repita os mesmos filtros com o valor de `proxima`, sem interpretar o texto. Hits novos não deslocam as páginas |
+| `erro=1` | Only those with status 500 or higher, except those with `pausa`, the same ones left out of `sem_erro` in the summary |
+| `site=ENDERECO` | Only those for that address, written as in `GET /api/resumo`. Site that does not exist or was not granted to the person: empty list |
+| `fora=1` | Only those from a known country different from the server's country. Local network and Unknown are not included |
+| `antes=CURSOR` | The next page: repeat the same filters with the value of `proxima`, without interpreting the text. New hits do not shift the pages |
 
-- `visitas`: os campos de `GET /api/visitas`.
-- `proxima`: vazio na última página.
-- `estado`: `ok` ou `servidor_desconhecido`. O segundo só vem com `fora=1`, enquanto o painel não sabe em que país o servidor está. A lista vem vazia porque não há como comparar, e não porque não houve hits: diga isso na tela.
+- `visitas`: the fields of `GET /api/visitas`.
+- `proxima`: empty on the last page.
+- `estado`: `ok` or `servidor_desconhecido`. The second only comes with `fora=1`, while the panel does not know which country the server is in. The list comes empty because there is no way to compare, and not because there were no hits: say this on the screen.
 
 ```json
 {"estado": "servidor_desconhecido", "visitas": [], "proxima": ""}
 ```
 
-Para a lista ao vivo, some os hits do evento `visita` de `GET /api/visitas` e aplique o mesmo filtro na tela. O país do servidor está em `servidor`, em `GET /api/resumo`.
+For the live list, add the hits from the `visita` event of `GET /api/visitas` and apply the same filter on the screen. The server's country is in `servidor`, in `GET /api/resumo`.
 
-Erros: `400` (`antes` inválido ou `erro` e `fora` com valor diferente de `1`).
+Errors: `400` (invalid `antes`, or `erro` and `fora` with a value other than `1`).
 
 ### `GET /api/mapa`
 
-Visitantes por lugar, dos sites que a pessoa alcança. Cada IP conta uma vez por dia (UTC) em cada site, então o total é a soma dos visitantes de cada dia: a mesma pessoa em 3 dias, ou em 3 sites no mesmo dia, conta 3. Um IPv6 vale pela rede /64 dele. Exemplo com tudo: `GET /api/mapa?dias=365&pais=BR&estado=Santa%20Catarina`.
+Visitors by place, for the sites the person can reach. Each IP counts once a day (UTC) on each site, so the total is the sum of each day's visitors: the same person on 3 days, or on 3 sites on the same day, counts 3. An IPv6 counts by its /64 network. Example with everything: `GET /api/mapa?dias=365&pais=BR&estado=Santa%20Catarina`.
 
 ```json
 {
@@ -1259,33 +1261,33 @@ Visitantes por lugar, dos sites que a pessoa alcança. Cada IP conta uma vez por
 }
 ```
 
-| Parâmetro | O que traz |
+| Parameter | What it returns |
 |---|---|
-| `dias` | Os últimos 30, 60, 90, 120, 180 ou 365 dias, com hoje. Sem ele, 30 |
-| `pais=CÓDIGO` | Os estados desse país, com o código ISO de duas letras maiúsculas. Sem ele, `lugares` traz os países |
-| `estado=NOME` | As cidades desse estado, com o nome como veio em `lugares`. Só com `pais` |
+| `dias` | The last 30, 60, 90, 120, 180 or 365 days, including today. Without it, 30 |
+| `pais=CÓDIGO` | The states of that country, with the ISO code of two upper case letters. Without it, `lugares` brings the countries |
+| `estado=NOME` | The cities of that state, with the name as it came in `lugares`. Only with `pais` |
 
-| Campo | Significado |
+| Field | Meaning |
 |---|---|
-| `lugares` | Do maior para o menor, no máximo 300. `nome` é o código do país, o nome do estado ou o da cidade. Vazia quando não há visitantes, quando o país ou o estado não existe e quando ele só tem visitantes de sites que a pessoa não alcança |
-| `fora` | A soma dos lugares que passaram dos 300. Só as cidades chegam a isso |
-| `local` | Visitantes da rede local. Fora da lista de países, vem `0` |
-| `desconhecido` | Visitantes sem país conhecido. Com `pais`, os sem estado. Com `estado`, os sem cidade |
+| `lugares` | From largest to smallest, at most 300. `nome` is the country code, the state name or the city name. Empty when there are no visitors, when the country or state does not exist and when it only has visitors to sites the person cannot reach |
+| `fora` | The sum of the places beyond the 300. Only cities get that far |
+| `local` | Visitors from the local network. Outside the country list, comes as `0` |
+| `desconhecido` | Visitors without a known country. With `pais`, those without a state. With `estado`, those without a city |
 
-- Hits respondidos pela pausa não contam. Quem muda de cidade no mesmo dia fica na primeira.
-- A contagem começa quando o painel é atualizado para esta versão: os dias de antes não aparecem.
-- Acima de 500 mil visitantes em um dia, somando os sites, os novos daquele dia não são contados. Nomes de site fora do cadastro param em 100 por dia.
-- Uma linha do log de antes de ontem (UTC) conta como hit, mas não como visitante.
+- Hits answered by the pause do not count. Someone who changes city on the same day stays in the first one.
+- Counting starts when the panel is updated to this version: earlier days do not appear.
+- Above 500 thousand visitors in one day, adding up the sites, that day's new ones are not counted. Site names that are not registered stop at 100 per day.
+- A log line from before yesterday (UTC) counts as a hit, but not as a visitor.
 
-Erros: `400` (`dias` fora da lista, `pais` ou `estado` fora do formato, ou `estado` sem `pais`).
+Errors: `400` (`dias` outside the list, `pais` or `estado` in the wrong format, or `estado` without `pais`).
 
-## Cópia de segurança
+## Backup copy
 
-O arquivo baixado só volta pelo comando de restauração, no servidor. Não há rota para restaurar.
+The downloaded file only comes back through the restore command, on the server. There is no route to restore.
 
 ### `GET /api/copia`
 
-Só administrador. A situação das cópias diárias, feitas às 3h da manhã no fuso do servidor e guardadas nele.
+Administrator only. The status of the daily copies, made at 3 a.m. in the server's time zone and kept on it.
 
 ```json
 {
@@ -1296,7 +1298,7 @@ Só administrador. A situação das cópias diárias, feitas às 3h da manhã no
 }
 ```
 
-Com a última tentativa sem sucesso:
+With the last attempt unsuccessful:
 
 ```json
 {
@@ -1314,37 +1316,37 @@ Com a última tentativa sem sucesso:
 }
 ```
 
-| Campo | Significado |
+| Field | Meaning |
 |---|---|
-| `ultima` | Quando a cópia diária mais nova foi feita. `null` enquanto não há nenhuma. Uma com data no futuro, de quando o relógio do servidor estava errado, não conta |
-| `guardadas` | Quantas cópias diárias estão no servidor, até 7 |
-| `bytes` | O tamanho delas somado |
-| `falha` | A última tentativa, se ela falhou, com quando e por quê. `null` se deu certo. O painel tenta de novo a cada hora e a falha também aparece em `GET /api/resumo`. Depois de um reinício do painel, vem `null` até a tentativa seguinte |
+| `ultima` | When the newest daily copy was made. `null` while there is none. One dated in the future, from when the server clock was wrong, does not count |
+| `guardadas` | How many daily copies are on the server, up to 7 |
+| `bytes` | Their total size |
+| `falha` | The last attempt, if it failed, with when and why. `null` if it worked. The panel retries every hour and the failure also appears in `GET /api/resumo`. After a panel restart, it comes as `null` until the next attempt |
 
 ### `POST /api/copia`
 
-Só administrador. Monta e baixa um arquivo cifrado com tudo que é preciso para refazer a instalação em outro servidor.
+Administrator only. Builds and downloads an encrypted file with everything needed to redo the installation on another server.
 
 ```json
 {"atual": "uma frase bem comprida", "senha_copia": "outra frase, só da cópia"}
 ```
 
-- `atual`: a senha de quem está usando o painel.
-- `senha_copia`: a senha do arquivo, de 12 caracteres a 1024 bytes. Peça duas vezes: o painel não a guarda e sem ela o arquivo não abre.
+- `atual`: the password of whoever is using the panel.
+- `senha_copia`: the file password, from 12 characters to 1024 bytes. Ask for it twice: the panel does not store it and without it the file does not open.
 
-Resposta `200`: o arquivo, em `application/octet-stream`, com o nome em `Content-Disposition`, como `ugleproxy-20261227-1403.copia`. O tamanho não vem antes. A resposta pode levar alguns segundos para começar.
+Response `200`: the file, as `application/octet-stream`, with the name in `Content-Disposition`, such as `ugleproxy-20261227-1403.copia`. The size is not sent in advance. The response may take a few seconds to start.
 
-**Só entregue o arquivo à pessoa se o corpo chegar até o fim.** Se algo falhar no meio, a conexão é derrubada e a leitura do corpo termina com erro, mesmo com status `200`: descarte o que chegou e mostre a falha. Use `fetch` e `blob()`, que rejeita nesse caso.
+**Only hand the file to the person if the body arrives all the way to the end.** If something fails halfway, the connection is dropped and reading the body ends with an error, even with status `200`: discard what arrived and show the failure. Use `fetch` and `blob()`, which rejects in that case.
 
-Erros, em JSON como nas outras rotas: `422` (`senha_copia` curta ou longa demais), `403` (senha atual errada), `409` (outra cópia sendo baixada), `429` (o mesmo limite de `POST /api/entrar`), `500` (falta de espaço em disco ou outra falha).
+Errors, in JSON as in the other routes: `422` (`senha_copia` too short or too long), `403` (wrong current password), `409` (another copy being downloaded), `429` (the same limit as `POST /api/entrar`), `500` (lack of disk space or another failure).
 
-## Quem pode abrir o painel
+## Who can open the panel
 
-A lista vale só para o painel, nunca para os sites publicados. Vazia, qualquer rede privada abre. Com itens, só eles. No servidor, `https://127.0.0.1:9443` sempre abre. O IP dele na rede segue a lista como qualquer outro. Endereço público nunca abre.
+The list applies only to the panel, never to published sites. Empty, any private network can open it. With items, only they can. On the server, `https://127.0.0.1:9443` always opens. Its IP on the network follows the list like any other. A public address never opens it.
 
 ### `GET /api/redes`
 
-Só administrador.
+Administrator only.
 
 ```json
 {
@@ -1360,51 +1362,51 @@ Só administrador.
 }
 ```
 
-| Campo | Significado |
+| Field | Meaning |
 |---|---|
-| `versao` | Muda a cada gravação. Devolva-a em `PUT /api/redes` |
-| `redes` | A lista em vigor, na ordem em que foi salva |
-| `seu_ip` | O endereço de onde veio o pedido |
-| `sua_rede` | A rede em volta dele: `/24` em IPv4 e `/64` em IPv6. Vazia quando o pedido vem do loopback |
-| `fora` | `true` só na resposta de `PUT /api/redes` que tirou o acesso de quem salvou |
-| `comando` | O que rodar no servidor para `seu_ip` voltar a abrir o painel |
+| `versao` | Changes on every save. Send it back in `PUT /api/redes` |
+| `redes` | The list in effect, in the order it was saved |
+| `seu_ip` | The address the request came from |
+| `sua_rede` | The network around it: `/24` in IPv4 and `/64` in IPv6. Empty when the request comes from the loopback |
+| `fora` | `true` only in the response of a `PUT /api/redes` that removed the access of whoever saved |
+| `comando` | What to run on the server so that `seu_ip` can open the panel again |
 
-Erros: `500` quando a lista está ilegível no banco. O painel só abre no servidor, em `https://127.0.0.1:9443`. Ele tenta ler de novo a cada 2 segundos. `acao` traz o comando para quando isso continuar.
+Errors: `500` when the list is unreadable in the database. The panel only opens on the server, at `https://127.0.0.1:9443`. It tries to read it again every 2 seconds. `acao` brings the command for when this continues.
 
 ### `PUT /api/redes`
 
-Só administrador. Troca a lista inteira.
+Administrator only. Replaces the whole list.
 
 ```json
 {"versao": 3, "redes": [{"rede": "192.168.1.40/24", "descricao": "Casa"}], "confirmar": false}
 ```
 
-- `redes`: até 50 itens. `rede` é um IP ou uma rede em CIDR, IPv4 ou IPv6. `descricao` é opcional, de até 80 caracteres. O painel guarda o endereço da rede, `192.168.1.0/24` neste exemplo, e tira os repetidos. A lista inteira, em JSON, vai até 15 KB, para caber no limite comum de 16 KB do corpo: só descrições cheias de emojis passam disso.
-- `confirmar`: opcional. Só com `true` o painel salva uma lista que tranca quem está salvando.
+- `redes`: up to 50 items. `rede` is an IP or a CIDR network, IPv4 or IPv6. `descricao` is optional, up to 80 characters. The panel stores the network address, `192.168.1.0/24` in this example, and removes repeated ones. The whole list, in JSON, goes up to 15 KB, to fit in the usual 16 KB body limit: only descriptions full of emojis exceed that.
+- `confirmar`: optional. Only with `true` does the panel save a list that locks out whoever is saving.
 
-Resposta `200`: a mesma de `GET /api/redes`, já com a lista como ficou. Vale na hora: as conexões, as sessões e os canais ao vivo de quem ficou de fora caem. Com `fora: true`, esta é a última resposta que quem salvou recebe: mostre `seu_ip` e `comando` e pare de chamar a API.
+Response `200`: the same as `GET /api/redes`, with the list as it ended up. It takes effect immediately: the connections, sessions and live channels of whoever was left out drop. With `fora: true`, this is the last response that whoever saved receives: show `seu_ip` and `comando` and stop calling the API.
 
-Erro `422`, com a posição do item culpado, a partir de 0, ou `-1` quando o problema é a lista toda:
+Error `422`, with the position of the offending item, starting at 0, or `-1` when the problem is the whole list:
 
 ```json
 {"erro": "esse endereço é público e o painel só abre em rede privada", "acao": "Cadastre a rede local ou a da VPN.", "item": 0}
 ```
 
-Erro `428`, quando a lista deixa de fora quem está salvando e `confirmar` não veio. Nada foi salvo. Mostre o aviso e, se a pessoa confirmar, repita com `confirmar: true`:
+Error `428`, when the list leaves out whoever is saving and `confirmar` was not sent. Nothing was saved. Show the warning and, if the person confirms, repeat with `confirmar: true`:
 
 ```json
 {"erro": "o seu endereço, 192.168.1.40, está fora desta lista", "acao": "Se salvar assim, você perde o acesso ao painel na hora. Confirme ou inclua o seu endereço.", "seu_ip": "192.168.1.40", "comando": "cd /opt/ugleproxy && docker compose exec painel ugleproxy acesso adicionar 192.168.1.40"}
 ```
 
-Outros erros: `400` (falta `redes`), `409` (a lista mudou depois de `versao`, por outra pessoa ou por `ugleproxy acesso` no servidor: `GET /api/redes` já devolve a nova).
+Other errors: `400` (`redes` missing), `409` (the list changed after `versao`, by another person or by `ugleproxy acesso` on the server: `GET /api/redes` already returns the new one).
 
-Os comandos `ugleproxy acesso`, `acesso adicionar`, `acesso remover` e `acesso liberar` mudam a mesma lista, com as mesmas regras. O painel no ar os percebe em poucos segundos.
+The commands `ugleproxy acesso`, `acesso adicionar`, `acesso remover` and `acesso liberar` change the same list, with the same rules. The running panel notices them within a few seconds.
 
-## Resumo
+## Summary
 
 ### `GET /api/resumo`
 
-As 24 horas cheias mais recentes, com a atual, só dos sites que a pessoa alcança. Para atualizar, peça de novo.
+The 24 most recent clock hours, including the current one, only for the sites the person can reach. To update, ask again.
 
 ```json
 {
@@ -1444,14 +1446,14 @@ As 24 horas cheias mais recentes, com a atual, só dos sites que a pessoa alcan�
 }
 ```
 
-| Campo | Significado |
+| Field | Meaning |
 |---|---|
-| `geral.estado` | `vazio` (nenhum site: convide a publicar), `verificando` (falta o resultado de algum teste ou há publicação em andamento), `ok` ("Tudo funcionando") ou `atencao` |
-| `geral.em_pausa` | Quantos dos sites que a pessoa alcança estão em pausa. Eles não respondem e não impedem o `ok`: com algum, não diga que todos os sites respondem |
-| `geral.problemas[].tipo` | `destino`, `certificado`, `publicacao`, `proxy` ou `copia`. Em `copia`, que só o administrador recebe, a cópia diária falhou: `site_id` é 0, `endereco` é vazio e os sites não são afetados. Em `proxy`, o nginx está parado ou sem a configuração certa: `site_id` é 0 e `endereco` é vazio. Fora o administrador, a `causa` é um texto fixo. Conferido a cada minuto. O problema de um certificado aparece uma vez, com o primeiro site dele, mesmo que atenda vários. Para administrador, também o de um cadastrado à mão sem site no ar: `site_id` é 0 e `endereco` é o primeiro nome dele |
-| `geral.problemas[].enviar_novo` | O número do certificado enviado que precisa de um novo. `0` nos outros problemas e para quem não é administrador |
-| `sem_erro` | Respostas com status abaixo de 500 e as de um site em pausa |
-| `horas` | 24 totais. O último é o da hora que começa em `ultima_hora`, cada anterior é uma hora antes |
-| `sites` | Todos os sites que a pessoa alcança, do maior para o menor, também os sem hits, com `total` 0. A soma é igual a `total`. Para administrador, inclui o que sobrou de sites já removidos |
-| `paises` | Hits por país, do maior para o menor, com os valores de `pais` de `GET /api/visitas`. A soma é igual a `total`. Vazia quando não houve hits |
-| `servidor` | Onde o servidor está, pelo IP público dele, conferido uma vez por dia. `null` enquanto não se sabe ou sem a base de localização. `posicao` pode ser `null` mesmo com o país conhecido |
+| `geral.estado` | `vazio` (no site: invite them to publish), `verificando` (the result of some test is missing or a publication is in progress), `ok` ("Everything is working") or `atencao` |
+| `geral.em_pausa` | How many of the sites the person can reach are paused. They do not answer and do not prevent `ok`: when there is any, do not say that all sites are answering |
+| `geral.problemas[].tipo` | `destino`, `certificado`, `publicacao`, `proxy` or `copia`. In `copia`, which only the administrator receives, the daily copy failed: `site_id` is 0, `endereco` is empty and the sites are not affected. In `proxy`, nginx is stopped or without the right configuration: `site_id` is 0 and `endereco` is empty. Except for the administrator, the `causa` is a fixed text. Checked every minute. A certificate problem appears once, with its first site, even if it covers several. For an administrator, also that of one added by hand with no site online: `site_id` is 0 and `endereco` is its first name |
+| `geral.problemas[].enviar_novo` | The number of the uploaded certificate that needs a new one. `0` in the other problems and for anyone who is not an administrator |
+| `sem_erro` | Responses with status below 500 and those of a paused site |
+| `horas` | 24 totals. The last is for the hour that starts at `ultima_hora`, each earlier one is one hour before |
+| `sites` | All the sites the person can reach, from largest to smallest, also those without hits, with `total` 0. The sum equals `total`. For an administrator, includes what is left of already removed sites |
+| `paises` | Hits by country, from largest to smallest, with the values of `pais` from `GET /api/visitas`. The sum equals `total`. Empty when there were no hits |
+| `servidor` | Where the server is, by its public IP, checked once a day. `null` while unknown or without the location database. `posicao` may be `null` even with the country known |

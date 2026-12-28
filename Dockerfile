@@ -13,6 +13,7 @@ RUN go mod download
 COPY cmd cmd
 COPY internal internal
 COPY web/*.go web/
+COPY web/idiomas web/idiomas
 COPY --from=telas /web/dist web/dist
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -tags telas -o /ugleproxy ./cmd/ugleproxy \
     && install -d -m 0700 /raiz/dados

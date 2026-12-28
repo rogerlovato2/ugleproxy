@@ -1,43 +1,43 @@
-# Formato da cópia de segurança
+# Backup copy format
 
-O arquivo que "Copiar agora" baixa e `ugleproxy restaurar` lê. O código está em `internal/copia/formato.go` (cifra) e em `copia.go` e `restaurar.go` (conteúdo). Números em ordem de rede (o byte mais alto primeiro).
+The file that "Copy now" downloads and `ugleproxy restaurar` reads. The code is in `internal/copia/formato.go` (encryption) and in `copia.go` and `restaurar.go` (content). Numbers in network order (the most significant byte first).
 
-## Em claro: 42 bytes
+## In clear: 42 bytes
 
-| Bytes | Conteúdo |
+| Bytes | Content |
 |---|---|
-| 16 | `ugleproxy copia` e uma quebra de linha |
-| 1 | Versão do formato: `1` |
-| 4 | Memória do argon2id, em KiB |
-| 4 | Passadas do argon2id |
-| 1 | Paralelismo do argon2id |
-| 16 | Sal, sorteado para cada arquivo |
+| 16 | `ugleproxy copia` and a line break |
+| 1 | Format version: `1` |
+| 4 | argon2id memory, in KiB |
+| 4 | argon2id passes |
+| 1 | argon2id parallelism |
+| 16 | Salt, drawn at random for each file |
 
-Todo o resto é cifrado, inclusive os nomes. O tamanho do arquivo mostra mais ou menos o tamanho dos dados.
+Everything else is encrypted, including the names. The file size shows roughly the size of the data.
 
-O custo usado é de 128 MiB, 4 passadas e paralelismo 1. Ao ler, o custo é recusado antes de qualquer cálculo se passar de 512 MiB, 16 passadas ou paralelismo 4.
+The cost used is 128 MiB, 4 passes and parallelism 1. When reading, the cost is refused before any computation if it exceeds 512 MiB, 16 passes or parallelism 4.
 
-## Cifra
+## Encryption
 
-- Chave de 32 bytes: argon2id da senha, em UTF-8 normalizado (NFC), com o sal e o custo do cabeçalho.
-- O conteúdo é dividido em blocos de 64 KiB, cada um com AES-256-GCM e o autenticador de 16 bytes no fim. Só o último pode ser menor.
-- Nonce de 12 bytes: 3 zeros, o número do bloco em 8 bytes, a partir de 0. Por fim, 1 byte que vale `1` no último bloco e `0` nos outros. Um nonce nunca se repete porque a chave é de um arquivo só.
-- Dado autenticado de cada bloco: os 42 bytes do cabeçalho.
+- 32-byte key: argon2id of the password, in normalized UTF-8 (NFC), with the salt and cost from the header.
+- The content is split into 64 KiB blocks, each with AES-256-GCM and the 16-byte authentication tag at the end. Only the last one may be smaller.
+- 12-byte nonce: 3 zeros, then the block number in 8 bytes, starting at 0. Finally, 1 byte that is `1` in the last block and `0` in the others. A nonce never repeats because the key belongs to a single file.
+- Authenticated data of each block: the 42 header bytes.
 
-Com isso, um arquivo cortado, com blocos trocados, repetidos ou de outro arquivo, com sobra no fim ou com o cabeçalho mudado não abre. Senha errada e arquivo alterado dão o mesmo erro, porque o AES-GCM não os distingue.
+As a result, a file that is truncated, has blocks swapped, repeated or taken from another file, has leftover data at the end or has a changed header does not open. A wrong password and an altered file give the same error, because AES-GCM cannot tell them apart.
 
-## Conteúdo
+## Content
 
-Um tar só com arquivos comuns, nesta ordem:
+A tar with regular files only, in this order:
 
-| Nome | Limite | Conteúdo |
+| Name | Limit | Content |
 |---|---|---|
-| `ugleproxy.db` | 4 GiB | Banco SQLite, copiado com `VACUUM INTO` |
-| `certs/NOME/SERIAL/cert.pem` e `chave.pem` | 1 MiB cada | Certificados em uso e os que esperam o nginx |
-| `chave` | 1 MiB | A chave do cofre, em base64 |
-| `manifesto.json` | 1 MiB | Sempre o último |
+| `ugleproxy.db` | 4 GiB | SQLite database, copied with `VACUUM INTO` |
+| `certs/NOME/SERIAL/cert.pem` and `chave.pem` | 1 MiB each | Certificates in use and those waiting for nginx |
+| `chave` | 1 MiB | The vault key, in base64 |
+| `manifesto.json` | 1 MiB | Always the last one |
 
-O manifesto cita todos os outros itens. Qualquer diferença recusa a cópia:
+The manifest lists all the other items. Any difference refuses the copy:
 
 ```json
 {
@@ -48,8 +48,8 @@ O manifesto cita todos os outros itens. Qualquer diferença recusa a cópia:
 }
 ```
 
-Qualquer nome fora da tabela, link, item repetido ou mais de 2000 itens, contando o manifesto, também recusam a cópia.
+Any name outside the table, link, repeated item or more than 2000 items, counting the manifest, also refuses the copy.
 
-Se algum certificado em uso não pôde ser lido ao fazer a cópia, o manifesto tem também `"faltando": ["app.exemplo.com.br"]`. A restauração mostra esses nomes e continua.
+If a certificate in use could not be read when making the copy, the manifest also has `"faltando": ["app.exemplo.com.br"]`. The restore shows these names and continues.
 
-A cópia não leva as portas do `.env` nem o log de hits do nginx, que o painel já leu para o banco.
+The copy does not include the ports from `.env` or the nginx hit log, which the panel has already read into the database.

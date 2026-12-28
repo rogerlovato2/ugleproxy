@@ -2,22 +2,23 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { ErroApi, LIMITE_TOKEN, pedir, type SemRenovar, type Token } from "../api";
 import { contar, dataLonga, frase } from "../formato";
 import { useEnvio } from "../ganchos";
+import { idiomaAtual, t } from "../i18n";
 import { Aviso, AvisoErro, Campo, campoDe } from "./basicos";
 import { Fechar, Fim, Janela } from "./Janela";
 
 const CABEM = 3;
 /** Os primeiros domínios, em uma linha. */
-export const resumir = (zonas: string[]) => zonas.slice(0, CABEM).join(", ") + (zonas.length > CABEM ? ` e mais ${zonas.length - CABEM}` : "");
-export const nomeDaConta = (t: Token) => t.nome || resumir(t.zonas) || "Sem domínio";
+export const resumir = (zonas: string[]) => zonas.slice(0, CABEM).join(", ") + (zonas.length > CABEM ? " " + t("e mais %s", zonas.length - CABEM) : "");
+export const nomeDaConta = (c: Token) => c.nome || resumir(c.zonas) || t("Sem domínio");
 
 /** Quantos domínios a conta atende, com a lista inteira a um toque. */
 export function Dominios({ zonas }: { zonas: string[] }) {
-  const texto = `${contar(zonas.length, "domínio", "domínios")}: ${zonas.slice(0, CABEM).join(", ")}`;
+  const texto = `${contar(zonas.length, t("domínio"), t("domínios"))}: ${zonas.slice(0, CABEM).join(", ")}`;
   if (zonas.length <= CABEM) return zonas.length > 0 && <small><bdi>{texto}</bdi></small>;
   return (
     <details className="dominios">
-      <summary><bdi>{texto}</bdi> <b>e mais {zonas.length - CABEM}</b></summary>
-      <ul className="lista-curta" tabIndex={0} aria-label="Domínios">{zonas.map((z) => <li key={z}><bdi>{z}</bdi></li>)}</ul>
+      <summary><bdi>{texto}</bdi> <b>{t("e mais %s", zonas.length - CABEM)}</b></summary>
+      <ul className="lista-curta" tabIndex={0} aria-label={t("Domínios")}>{zonas.map((z) => <li key={z}><bdi>{z}</bdi></li>)}</ul>
     </details>
   );
 }
@@ -26,8 +27,8 @@ export function Dominios({ zonas }: { zonas: string[] }) {
 export const SEM_COFRE = { "data-1p-ignore": "true", "data-lpignore": "true", "data-bwignore": "true", "data-form-type": "other" };
 
 const CampoNome = (resto: { defaultValue: string; erro: string; readOnly: boolean; onChange: () => void }) => (
-  <Campo rotulo="Nome" name="nome" maxLength={60} autoComplete="off" autoCapitalize="sentences" placeholder="Todos os domínios" {...SEM_COFRE}
-    dica="Opcional, só para você reconhecer a conta. Sem nome, aparecem os domínios." {...resto} />
+  <Campo rotulo={t("Nome")} name="nome" maxLength={60} autoComplete="off" autoCapitalize="sentences" placeholder={t("Todos os domínios")} {...SEM_COFRE}
+    dica={t("Opcional, só para você reconhecer a conta. Sem nome, aparecem os domínios.")} {...resto} />
 );
 
 /** Campo do token da Cloudflare. O token sai do campo assim que é enviado e nunca entra no estado do React. */
@@ -57,7 +58,7 @@ export function FormToken({ enviar, botao, esperando, voltar, nome, children }: 
     const campoNome = nome === undefined ? null : campoDe(campo.current!, "nome");
     const token = input.value.trim();
     setErro(null);
-    setFalta(token ? "" : "Cole o token para continuar.");
+    setFalta(token ? "" : t("Cole o token para continuar."));
     setNomeRuim("");
     if (!token) return input.focus();
     input.value = "";
@@ -78,8 +79,8 @@ export function FormToken({ enviar, botao, esperando, voltar, nome, children }: 
   return (
     <form ref={campo} onSubmit={mandar} noValidate>
       {nome !== undefined && <CampoNome defaultValue={nome} erro={nomeRuim} readOnly={ocupado} onChange={() => setNomeRuim("")} />}
-      <Campo rotulo="Token da Cloudflare" name="token" type="password" autoComplete="one-time-code" placeholder="Cole o token aqui" erro={falta} {...SEM_COFRE}
-        dica="Fica criptografado neste servidor e nunca mais aparece na tela." readOnly={ocupado} />
+      <Campo rotulo={t("Token da Cloudflare")} name="token" type="password" autoComplete="one-time-code" placeholder={t("Cole o token aqui")} erro={falta} {...SEM_COFRE}
+        dica={t("Fica criptografado neste servidor e nunca mais aparece na tela.")} readOnly={ocupado} />
       <ComoCriar />
       <div ref={recusa}><AvisoErro erro={erro} /></div>
       {children}
@@ -91,17 +92,20 @@ export function FormToken({ enviar, botao, esperando, voltar, nome, children }: 
   );
 }
 
-const PaginaDeTokens = () => <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noreferrer">página de tokens da Cloudflare<span className="so-leitor"> (abre em outra aba)</span></a>;
+const PaginaDeTokens = () => <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noreferrer">{t("página de tokens da Cloudflare")}<span className="so-leitor"> {t("(abre em outra aba)")}</span></a>;
+
+/** O nome na tela da Cloudflare em inglês. Com o painel em inglês ele já é o próprio texto. */
+const Original = ({ children }: { children: string }) => idiomaAtual() === "en" ? null : <> ({children})</>;
 
 const ComoCriar = () => (
   <details className="guia" open>
-    <summary>Como criar o token</summary>
+    <summary>{t("Como criar o token")}</summary>
     <ol>
-      <li>Abra a <PaginaDeTokens /> e clique em <b>Criar token</b> (Create Token).</li>
-      <li>Use o modelo que edita o DNS de uma zona (Edit zone DNS).</li>
-      <li>Em Permissões, deixe só estas duas linhas: <b>Zona &gt; DNS &gt; Editar</b> (DNS &gt; Edit) e <b>Zona &gt; Zona &gt; Ler</b> (Zone &gt; Read). A segunda você adiciona.</li>
-      <li>Em Recursos da zona, escolha <b>Todas as zonas</b> (All zones) para um token só atender todos os seus domínios ou <b>Zona específica</b> (Specific zone) para limitar o token aos que você indicar.</li>
-      <li>Conclua e copie o token. A Cloudflare mostra o token uma vez só.</li>
+      <li>{t("Abra a")} <PaginaDeTokens /> {t("e clique em")} <b>{t("Criar token")}</b><Original>Create Token</Original>.</li>
+      <li>{t("Use o modelo que edita o DNS de uma zona (Edit zone DNS).")}</li>
+      <li>{t("Em Permissões, deixe só estas duas linhas:")} <b>{t("Zona > DNS > Editar")}</b><Original>DNS &gt; Edit</Original> {t("e")} <b>{t("Zona > Zona > Ler")}</b><Original>Zone &gt; Read</Original>. {t("A segunda você adiciona.")}</li>
+      <li>{t("Em Recursos da zona, escolha")} <b>{t("Todas as zonas")}</b><Original>All zones</Original> {t("para um token só atender todos os seus domínios ou")} <b>{t("Zona específica")}</b><Original>Specific zone</Original> {t("para limitar o token aos que você indicar.")}</li>
+      <li>{t("Conclua e copie o token. A Cloudflare mostra o token uma vez só.")}</li>
     </ol>
   </details>
 );
@@ -111,20 +115,20 @@ export function ConectarConta({ fechar }: { fechar: () => void }) {
   const [conta, setConta] = useState<Token | null>(null);
   if (conta) {
     return (
-      <Janela key="conectada" titulo="Conta conectada" fechar={fechar}>
-        <Aviso tipo="ok"><b><bdi>{nomeDaConta(conta)}</bdi></b> atende {contar(conta.zonas.length, "domínio", "domínios")}.</Aviso>
+      <Janela key="conectada" titulo={t("Conta conectada")} fechar={fechar}>
+        <Aviso tipo="ok"><b><bdi>{nomeDaConta(conta)}</bdi></b> {t("atende %s.", contar(conta.zonas.length, t("domínio"), t("domínios")))}</Aviso>
         <Dominios zonas={conta.zonas} />
         <p className="dica">{conta.zonas.length > 1
-          ? <>O painel testou a edição do DNS só em <bdi>{conta.zonas[0]}</bdi>. Nos outros, ela é testada quando um certificado for pedido.</>
-          : "O painel testou a leitura do domínio e a edição do DNS."}</p>
-        <div className="rodape"><Fechar>Fechar</Fechar></div>
+          ? <>{t("O painel testou a edição do DNS só em")} <bdi>{conta.zonas[0]}</bdi>{t(". Nos outros, ela é testada quando um certificado for pedido.")}</>
+          : t("O painel testou a leitura do domínio e a edição do DNS.")}</p>
+        <div className="rodape"><Fechar>{t("Fechar")}</Fechar></div>
       </Janela>
     );
   }
   return (
-    <Janela key="conectar" titulo="Conectar conta da Cloudflare" fechar={fechar}>
-      <p className="abertura">Com o token, o painel acha os seus domínios e emite e renova os certificados deles.</p>
-      <FormToken nome="" botao="Conectar" esperando="Conferindo o token" voltar={<Fechar />}
+    <Janela key="conectar" titulo={t("Conectar conta da Cloudflare")} fechar={fechar}>
+      <p className="abertura">{t("Com o token, o painel acha os seus domínios e emite e renova os certificados deles.")}</p>
+      <FormToken nome="" botao={t("Conectar")} esperando={t("Conferindo o token")} voltar={<Fechar />}
         enviar={async (token, nome) => setConta(await pedir<Token>("POST", "/api/tokens", { token, nome }, LIMITE_TOKEN))} />
     </Janela>
   );
@@ -153,10 +157,10 @@ export function RenomearConta({ conta, fechar }: { conta: Token; fechar: () => v
     }, (salvou) => salvou && fechar());
   };
   return (
-    <Janela titulo={<>Renomear <bdi>{nomeDaConta(conta)}</bdi></>} fechar={fechar}>
+    <Janela titulo={<>{t("Renomear")} <bdi>{nomeDaConta(conta)}</bdi></>} fechar={fechar}>
       <form ref={form} onSubmit={salvar} noValidate>
         <CampoNome defaultValue={conta.nome} erro={ruim} readOnly={ocupado} onChange={() => setRuim("")} />
-        <Fim erro={erro}><Fechar /><button className="botao forte" aria-disabled={ocupado}>{ocupado ? "Salvando" : "Salvar"}</button></Fim>
+        <Fim erro={erro}><Fechar /><button className="botao forte" aria-disabled={ocupado}>{ocupado ? t("Salvando") : t("Salvar")}</button></Fim>
       </form>
     </Janela>
   );
@@ -179,33 +183,33 @@ export function ApagarConta({ conta, fechar, feito }: { conta: Token; fechar: ()
   const nome = <bdi>{nomeDaConta(conta)}</bdi>;
   return (
     // A chave leva o foco para o título quando a pergunta muda.
-    <Janela key={aviso?.confirmar ?? ""} titulo={aviso ? <>Apagar {nome} mesmo assim?</> : <>Apagar {nome}?</>} fechar={fechar} presa={ocupado}>
+    <Janela key={aviso?.confirmar ?? ""} titulo={aviso ? <>{t("Apagar")} {nome} {t("mesmo assim?")}</> : <>{t("Apagar")} {nome}?</>} fechar={fechar} presa={ocupado}>
       {aviso ? (
         <>
           <Aviso tipo="alerta">
-            <p><b>{aviso.certificados.length === 1 ? "Este certificado pode" : `Estes ${aviso.certificados.length} certificados podem`} parar de renovar.</b></p>
-            <p>Nenhuma outra conta salva provou que edita o DNS desses domínios. Os sites continuam no ar até o certificado de cada um vencer. Para voltar a renovar, conecte outro token do mesmo domínio.</p>
+            <p><b>{aviso.certificados.length === 1 ? t("Este certificado pode") : t("Estes %s certificados podem", aviso.certificados.length)} {t("parar de renovar.")}</b></p>
+            <p>{t("Nenhuma outra conta salva provou que edita o DNS desses domínios. Os sites continuam no ar até o certificado de cada um vencer. Para voltar a renovar, conecte outro token do mesmo domínio.")}</p>
           </Aviso>
-          <ul className="lista-curta" tabIndex={0} aria-label="Certificados que podem parar de renovar">
+          <ul className="lista-curta" tabIndex={0} aria-label={t("Certificados que podem parar de renovar")}>
             {aviso.certificados.map((c) => (
               <li key={c.nomes.join()}>
-                <b><bdi>{c.nomes[0]}</bdi></b> {c.fim ? `vale até ${dataLonga(c.fim)}` : "ainda não foi emitido"}
-                <small>{c.sites.length ? <>Usado por <bdi>{c.sites.map((s) => s.endereco).join(", ")}</bdi></> : "Nenhum site usa"}</small>
+                <b><bdi>{c.nomes[0]}</bdi></b> {c.fim ? t("vale até %s", dataLonga(c.fim)) : t("ainda não foi emitido")}
+                <small>{c.sites.length ? <>{t("Usado por")} <bdi>{c.sites.map((s) => s.endereco).join(", ")}</bdi></> : t("Nenhum site usa")}</small>
               </li>
             ))}
           </ul>
         </>
       ) : (
         <div className="abertura">
-          <p>O painel apaga o token guardado. Para usar esta conta de novo, você cola um token.</p>
+          <p>{t("O painel apaga o token guardado. Para usar esta conta de novo, você cola um token.")}</p>
           {(conta.nome || conta.zonas.length > CABEM) && <Dominios zonas={conta.zonas} />}
         </div>
       )}
-      <p className="dica">Isso não apaga o token na Cloudflare: o Caddy e outros programas que usam o mesmo token continuam funcionando. Para ele deixar de valer em todo lugar, apague-o também na <PaginaDeTokens />.</p>
-      <p className="dica" role="status">{ocupado && !aviso && "Conferindo se outra conta salva pode renovar os certificados desta. Pode levar 1 minuto."}</p>
+      <p className="dica">{t("Isso não apaga o token na Cloudflare: o Caddy e outros programas que usam o mesmo token continuam funcionando.")} {t("Para ele deixar de valer em todo lugar, apague-o também na")} <PaginaDeTokens />.</p>
+      <p className="dica" role="status">{ocupado && !aviso && t("Conferindo se outra conta salva pode renovar os certificados desta. Pode levar 1 minuto.")}</p>
       <Fim erro={erro}>
         <Fechar ocupado={ocupado} />
-        <button type="button" className="botao perigo" aria-disabled={ocupado} onClick={apagar}>{ocupado ? "Apagando" : aviso ? "Apagar mesmo assim" : "Apagar"}</button>
+        <button type="button" className="botao perigo" aria-disabled={ocupado} onClick={apagar}>{ocupado ? t("Apagando") : aviso ? t("Apagar mesmo assim") : t("Apagar")}</button>
       </Fim>
     </Janela>
   );
@@ -230,21 +234,21 @@ export function TrocarToken({ token_id, endereco, conta, fechar, aoSair, publica
   };
   if (trocado) {
     return (
-      <Janela key="trocado" titulo={token_id ? "Token trocado" : "Conta conectada"} fechar={fechar} aoSair={aoSair}>
-        <Aviso tipo="ok">O token novo atende <b><bdi>{resumir(trocado.zonas)}</bdi></b>.{!publicar && " As renovações que falharam são tentadas de novo agora."}</Aviso>
+      <Janela key="trocado" titulo={token_id ? t("Token trocado") : t("Conta conectada")} fechar={fechar} aoSair={aoSair}>
+        <Aviso tipo="ok">{t("O token novo atende")} <b><bdi>{resumir(trocado.zonas)}</bdi></b>.{!publicar && " " + t("As renovações que falharam são tentadas de novo agora.")}</Aviso>
         <div className="rodape">
-          <Fechar>Fechar</Fechar>
-          {publicar && <button type="button" className="botao forte" onClick={publicar}>Publicar agora</button>}
+          <Fechar>{t("Fechar")}</Fechar>
+          {publicar && <button type="button" className="botao forte" onClick={publicar}>{t("Publicar agora")}</button>}
         </div>
       </Janela>
     );
   }
   return (
-    <Janela key="token" titulo={token_id ? <>Trocar o token de <bdi>{endereco}</bdi></> : "Conectar conta da Cloudflare"} fechar={fechar} aoSair={aoSair} presa={esperando}>
-      <p className="abertura">{token_id ? "O token novo precisa atender todos os sites que usam o antigo. Se não atender, nada muda." : <>Nenhuma conta guardada atende <b><bdi>{endereco}</bdi></b>. Cole um token que inclua esse domínio.</>}</p>
-      <FormToken nome={conta?.nome} enviar={enviar} botao={token_id ? "Trocar token" : "Conectar"} esperando="Conferindo o token" voltar={<Fechar ocupado={esperando} />}>
+    <Janela key="token" titulo={token_id ? <>{t("Trocar o token de")} <bdi>{endereco}</bdi></> : t("Conectar conta da Cloudflare")} fechar={fechar} aoSair={aoSair} presa={esperando}>
+      <p className="abertura">{token_id ? t("O token novo precisa atender todos os sites que usam o antigo. Se não atender, nada muda.") : <>{t("Nenhuma conta guardada atende")} <b><bdi>{endereco}</bdi></b>{t(". Cole um token que inclua esse domínio.")}</>}</p>
+      <FormToken nome={conta?.nome} enviar={enviar} botao={token_id ? t("Trocar token") : t("Conectar")} esperando={t("Conferindo o token")} voltar={<Fechar ocupado={esperando} />}>
         {/* Fechar agora esconderia se o token foi trocado ou não. */}
-        <div role="status">{esperando && <p className="dica">O pedido já foi feito e não dá para cancelar. O resultado aparece aqui, em geral em menos de um minuto.</p>}</div>
+        <div role="status">{esperando && <p className="dica">{t("O pedido já foi feito e não dá para cancelar. O resultado aparece aqui, em geral em menos de um minuto.")}</p>}</div>
       </FormToken>
     </Janela>
   );

@@ -10,7 +10,7 @@ if [ "${1:-}" != no-servidor ]; then
     raiz=$(cd "$(dirname "$0")/.." && pwd)
     ssh -o BatchMode=yes "$UGLEPROXY_TESTE" 'rm -rf /opt/ugleproxy-testes && mkdir -p /opt/ugleproxy-testes'
     COPYFILE_DISABLE=1 tar --no-xattrs --exclude=node_modules --exclude=dist -C "$raiz" -cf - \
-        .dockerignore Dockerfile compose.yaml compose.porta-baixa.yaml instalar.sh restaurar.sh go.mod go.sum cmd internal proxy web testes/instalador.sh |
+        .dockerignore Dockerfile compose.yaml compose.porta-baixa.yaml instalar.sh restaurar.sh idiomas.sh go.mod go.sum cmd internal proxy web testes/instalador.sh |
         ssh -o BatchMode=yes "$UGLEPROXY_TESTE" 'tar --no-same-owner -xf - -C /opt/ugleproxy-testes'
     ssh -o BatchMode=yes "$UGLEPROXY_TESTE" 'sh /opt/ugleproxy-testes/testes/instalador.sh no-servidor'
     exit
@@ -26,7 +26,7 @@ trap 'exit 1' INT TERM
 recusa() {
     nome=$1 texto=$2 preparo=$3
     shift 3
-    if saida=$(docker run --rm --name ut-instalador -v "$PASTA:/r:ro" "$@" bash -c "$preparo
+    if saida=$(docker run --rm --name ut-instalador -e IDIOMA=pt -v "$PASTA:/r:ro" "$@" bash -c "$preparo
         /r/instalar.sh; codigo=\$?
         [ ! -e /opt/ugleproxy/segredos/chave ] || echo CHAVE CRIADA
         exit \$codigo" 2>&1); then

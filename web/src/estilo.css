@@ -526,9 +526,12 @@ legend { font-weight: 600; padding: 0 6px; margin-left: -6px; }
   .convite, .linha-dns { padding-inline: 16px; }
   .filtros select { max-width: 100%; }
 }
-@media (max-width: 380px) {
+@media (max-width: 430px) {
   .logo { padding: 0; }
   .menu .logo span { position: absolute; clip-path: inset(50%); }
+}
+@media (max-width: 380px) {
+  .fora .logo span { position: absolute; clip-path: inset(50%); }
 }
 @media (max-width: 360px) {
   .linha, .linha.curta, .linha.site { grid-template-columns: minmax(0, 1fr); }
@@ -555,4 +558,16 @@ legend { font-weight: 600; padding: 0 6px; margin-left: -6px; }
   .ponto { visibility: hidden; }
   .osso, .giro, .visitas .nova, .ampulheta .fio, .vira .gira { animation: none; }
   .paises i, .lugar i, .nivel { transition: none; }
+}
+
+/* Seletor de idioma, com ícone de globo, ao lado do tema. */
+.idiomas { display: inline-flex; align-items: center; gap: 5px; height: 32px; border: 1px solid var(--linha); color: var(--tinta2); border-radius: 8px; padding: 0 7px; cursor: pointer; }
+.idiomas:hover { color: var(--tinta); }
+.idiomas select { border: 0; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
+.ajustes { display: flex; align-items: center; gap: 8px; }
+/* No celular só o globo aparece: o seletor cobre o ícone, transparente. */
+@media (max-width: 760px) {
+  .idiomas { position: relative; justify-content: center; width: 44px; height: 44px; border: 0; padding: 0; flex: none; }
+  .idiomas select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; }
+  .idiomas:focus-within { outline: 2px solid var(--verde); outline-offset: -2px; }
 }

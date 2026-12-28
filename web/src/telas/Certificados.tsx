@@ -7,6 +7,7 @@ import { Confirmar, Fechar, Fim, Janela } from "../componentes/Janela";
 import { ApagarConta, ConectarConta, Dominios, nomeDaConta, RenomearConta, TrocarToken } from "../componentes/Token";
 import { contar, dataLonga, quando, renovaEm } from "../formato";
 import { type Consulta, useConsulta, useEnvio } from "../ganchos";
+import { t } from "../i18n";
 
 type Dados = { certificados: Certificado[] };
 /** Um pouco mais que o giro no CSS. */
@@ -28,26 +29,26 @@ function useGiro(dados: Dados | undefined) {
 }
 
 const venceu = (c: Certificado) => !!c.fim && Date.parse(c.fim) < Date.now();
-const prazo = (c: Certificado) => (!c.fim ? "Esperando" : venceu(c) ? "Venceu" : c.dias ? contar(c.dias, "dia", "dias") : "Vence hoje");
-const semSucesso = (c: Certificado) => (!c.fim ? "Não foi emitido" : c.estado === "sem_conta" ? "Não renova sem uma conta" : "Não renovou");
+const prazo = (c: Certificado) => (!c.fim ? t("Esperando") : venceu(c) ? t("Venceu") : c.dias ? contar(c.dias, t("dia"), t("dias")) : t("Vence hoje"));
+const semSucesso = (c: Certificado) => (!c.fim ? t("Não foi emitido") : c.estado === "sem_conta" ? t("Não renova sem uma conta") : t("Não renovou"));
 const proprio = (c: Certificado) => c.origem === "enviado";
 const pedeAtencao = (c: Certificado) => ["falhou", "vencendo", "sem_conta"].includes(c.estado);
 
 /** Uma linha só, para os cartões ficarem do mesmo tamanho. */
 function resumo(c: Certificado): string {
-  if (pedeAtencao(c)) return proprio(c) ? "Envie um novo" : semSucesso(c);
-  if (c.estado === "renovando") return c.fim ? "Renovando" : "Emitindo";
-  if (c.estado === "esperando") return c.origem === "pedido" ? "Ainda não foi emitido" : "Ainda não foi ao ar";
-  return (c.sites.length ? contar(c.sites.length, "site", "sites") : "Nenhum site") + (proprio(c) ? ", não renova" : "");
+  if (pedeAtencao(c)) return proprio(c) ? t("Envie um novo") : semSucesso(c);
+  if (c.estado === "renovando") return c.fim ? t("Renovando") : t("Emitindo");
+  if (c.estado === "esperando") return c.origem === "pedido" ? t("Ainda não foi emitido") : t("Ainda não foi ao ar");
+  return (c.sites.length ? contar(c.sites.length, t("site"), t("sites")) : t("Nenhum site")) + (proprio(c) ? t(", não renova") : "");
 }
 
 function situacao(c: Certificado): string {
-  if (c.estado === "renovando") return `${c.fim ? "Renovando" : "Emitindo"}. Pode levar alguns minutos.`;
-  if (c.estado === "esperando") return c.origem === "pedido" ? "Ainda não foi emitido. O painel pede em alguns minutos." : "Ainda não foi ao ar. Ele vale quando o site for publicado.";
+  if (c.estado === "renovando") return t("%s. Pode levar alguns minutos.", c.fim ? t("Renovando") : t("Emitindo"));
+  if (c.estado === "esperando") return c.origem === "pedido" ? t("Ainda não foi emitido. O painel pede em alguns minutos.") : t("Ainda não foi ao ar. Ele vale quando o site for publicado.");
   if (c.estado !== "em_dia") return "";
-  if (proprio(c)) return `Não renova sozinho. Envie um novo até ${dataLonga(c.fim!)}.`;
+  if (proprio(c)) return t("Não renova sozinho. Envie um novo até %s.", dataLonga(c.fim!));
   const renova = renovaEm(c.inicio!, c.fim!);
-  return renova > Date.now() ? `Renova sozinho em ${dataLonga(renova)}.` : "Renova sozinho nas próximas horas.";
+  return renova > Date.now() ? t("Renova sozinho em %s.", dataLonga(renova)) : t("Renova sozinho nas próximas horas.");
 }
 
 export function Certificados() {
@@ -65,18 +66,18 @@ export function Certificados() {
   return (
     <>
       <div className="topo-tela">
-        <div><Titulo aba="Certificados">Certificados</Titulo><p className="fraco">Os que o painel emite renovam sozinhos. Um só pode atender vários sites.</p></div>
-        <button type="button" className="botao forte" onClick={() => setAdicionando("")}>Adicionar certificado</button>
+        <div><Titulo aba={t("Certificados")}>{t("Certificados")}</Titulo><p className="fraco">{t("Os que o painel emite renovam sozinhos. Um só pode atender vários sites.")}</p></div>
+        <button type="button" className="botao forte" onClick={() => setAdicionando("")}>{t("Adicionar certificado")}</button>
       </div>
       <SemAtualizar erro={erro} em={em} />
-      {!certificados && <><p className="so-leitor" role="status">Carregando os certificados.</p><div className="certificados" aria-hidden="true">{[1, 2, 3, 4].map((i) => <div key={i} className="osso cartao" />)}</div></>}
+      {!certificados && <><p className="so-leitor" role="status">{t("Carregando os certificados.")}</p><div className="certificados" aria-hidden="true">{[1, 2, 3, 4].map((i) => <div key={i} className="osso cartao" />)}</div></>}
       {certificados?.length === 0 && (
         <div className="painel vazio">
-          <h2>Nenhum certificado ainda</h2>
-          <p className="fraco">Cada site ganha um certificado quando é publicado. Se quiser um antes disso, há dois caminhos.</p>
+          <h2>{t("Nenhum certificado ainda")}</h2>
+          <p className="fraco">{t("Cada site ganha um certificado quando é publicado. Se quiser um antes disso, há dois caminhos.")}</p>
           <div className="grupo">
-            <button type="button" className="botao" onClick={() => setAdicionando("pedir")}>Pedir um novo</button>
-            <button type="button" className="botao" onClick={() => setAdicionando("enviar")}>Enviar o meu</button>
+            <button type="button" className="botao" onClick={() => setAdicionando("pedir")}>{t("Pedir um novo")}</button>
+            <button type="button" className="botao" onClick={() => setAdicionando("enviar")}>{t("Enviar o meu")}</button>
           </div>
         </div>
       )}
@@ -120,15 +121,15 @@ function Detalhes({ c, vira, fechar, mudou, conectou }: { c: Certificado; vira: 
   if (modo === "enviar") return <EnviarCertificado trocar={c} fechar={() => setModo("")} feito={pediu} />;
   if (modo === "remover") {
     return (
-      <Confirmar titulo={<>Remover <bdi>{c.nomes[0]}</bdi>?</>} botao="Remover" esperando="Removendo" perigo fechar={() => setModo("")} fazer={() => pedir("DELETE", `/api/certificados/${c.id}`)} depois={() => { fechar(); mudou(); }}>
-        Nenhum site usa este certificado. {proprio(c) ? "O painel apaga também a chave dele. Para ter de volta, você envia os arquivos de novo." : "O painel para de renovar e apaga os arquivos dele. Para ter de volta, você pede outro."}
+      <Confirmar titulo={<>{t("Remover")} <bdi>{c.nomes[0]}</bdi>?</>} botao={t("Remover")} esperando={t("Removendo")} perigo fechar={() => setModo("")} fazer={() => pedir("DELETE", `/api/certificados/${c.id}`)} depois={() => { fechar(); mudou(); }}>
+        {t("Nenhum site usa este certificado.")} {proprio(c) ? t("O painel apaga também a chave dele. Para ter de volta, você envia os arquivos de novo.") : t("O painel para de renovar e apaga os arquivos dele. Para ter de volta, você pede outro.")}
       </Confirmar>
     );
   }
   if (modo === "confirmar") {
     return (
-      <Confirmar titulo={falhou ? "Tentar renovar agora?" : "Renovar antes da hora?"} botao="Renovar agora" esperando="Pedindo" fechar={() => setModo("")} fazer={pedirRenovacao} depois={pediu}>
-        <b><bdi>{c.nomes[0]}</bdi></b> ainda vale até {dataLonga(c.fim!)} e {falhou ? "o painel tenta de novo sozinho em até um dia" : "renova sozinho"}. Renovar agora gasta uma das tentativas que a Let's Encrypt permite por semana.
+      <Confirmar titulo={falhou ? t("Tentar renovar agora?") : t("Renovar antes da hora?")} botao={t("Renovar agora")} esperando={t("Pedindo")} fechar={() => setModo("")} fazer={pedirRenovacao} depois={pediu}>
+        <b><bdi>{c.nomes[0]}</bdi></b> {t("ainda vale até %s e", dataLonga(c.fim!))} {falhou ? t("o painel tenta de novo sozinho em até um dia") : t("renova sozinho")}. {t("Renovar agora gasta uma das tentativas que a Let's Encrypt permite por semana.")}
       </Confirmar>
     );
   }
@@ -138,27 +139,27 @@ function Detalhes({ c, vira, fechar, mudou, conectou }: { c: Certificado; vira: 
         <Ampulheta resta={c.resta} vira={vira} />
         <div>
           <strong>{prazo(c)}</strong>
-          {c.fim && <p className="fraco">{venceu(c) ? "em" : c.dias ? "para vencer, em" : "em"} {dataLonga(c.fim)}</p>}
+          {c.fim && <p className="fraco">{venceu(c) ? t("em") : c.dias ? t("para vencer, em") : t("em")} {dataLonga(c.fim)}</p>}
           <p role="status">{situacao(c)}</p>
         </div>
       </div>
       {c.causa && (
         <Aviso tipo="alerta">
           <TextoCausa causa={c.causa} titulo={proprio(c) ? undefined : `${semSucesso(c)}.`} />
-          {c.fim && !venceu(c) && c.sites.length > 0 && <p>Os sites continuam no ar até o prazo acabar.</p>}
+          {c.fim && !venceu(c) && c.sites.length > 0 && <p>{t("Os sites continuam no ar até o prazo acabar.")}</p>}
         </Aviso>
       )}
-      {c.nomes.length > 1 && <p className="dica">Atende também {c.nomes.slice(1).join(", ")}.</p>}
-      <h3>{c.sites.length ? `Usado por ${contar(c.sites.length, "site", "sites")}` : "Nenhum site usa este certificado"}</h3>
-      {c.sites.length > 0 && <ul className="lista-curta" tabIndex={c.sites.length > 4 ? 0 : undefined} aria-label="Sites">{c.sites.map((s) => <li key={s.id}><bdi>{s.endereco}</bdi></li>)}</ul>}
+      {c.nomes.length > 1 && <p className="dica">{t("Atende também %s.", c.nomes.slice(1).join(", "))}</p>}
+      <h3>{c.sites.length ? t("Usado por %s", contar(c.sites.length, t("site"), t("sites"))) : t("Nenhum site usa este certificado")}</h3>
+      {c.sites.length > 0 && <ul className="lista-curta" tabIndex={c.sites.length > 4 ? 0 : undefined} aria-label={t("Sites")}>{c.sites.map((s) => <li key={s.id}><bdi>{s.endereco}</bdi></li>)}</ul>}
       <Fim erro={erro}>
-        <Fechar>Fechar</Fechar>
-        {c.origem !== "site" && c.sites.length === 0 && c.estado !== "renovando" && <button type="button" className="botao" onClick={() => setModo("remover")}>Remover</button>}
-        {proprio(c) && <button type="button" className={`botao ${pedeAtencao(c) ? "forte" : ""}`} onClick={() => setModo("enviar")}>Enviar um novo</button>}
+        <Fechar>{t("Fechar")}</Fechar>
+        {c.origem !== "site" && c.sites.length === 0 && c.estado !== "renovando" && <button type="button" className="botao" onClick={() => setModo("remover")}>{t("Remover")}</button>}
+        {proprio(c) && <button type="button" className={`botao ${pedeAtencao(c) ? "forte" : ""}`} onClick={() => setModo("enviar")}>{t("Enviar um novo")}</button>}
         {!proprio(c) && ["em_dia", "falhou"].includes(c.estado) && (c.sites.length > 0 || c.origem === "pedido") && (
-          <button type="button" className={`botao ${falhou && !c.trocar_token ? "forte" : ""}`} aria-disabled={ocupado} onClick={() => (!c.fim || venceu(c) ? enviar(pedirRenovacao, pediu) : setModo("confirmar"))}>{ocupado ? "Pedindo" : "Renovar agora"}</button>
+          <button type="button" className={`botao ${falhou && !c.trocar_token ? "forte" : ""}`} aria-disabled={ocupado} onClick={() => (!c.fim || venceu(c) ? enviar(pedirRenovacao, pediu) : setModo("confirmar"))}>{ocupado ? t("Pedindo") : t("Renovar agora")}</button>
         )}
-        {c.trocar_token && <button type="button" className="botao forte" onClick={() => setModo("token")}>{c.token_id ? "Trocar token" : "Conectar conta"}</button>}
+        {c.trocar_token && <button type="button" className="botao forte" onClick={() => setModo("token")}>{c.token_id ? t("Trocar token") : t("Conectar conta")}</button>}
       </Fim>
     </Janela>
   );
@@ -175,24 +176,24 @@ function Contas({ dados, erro, recarregar }: Consulta<{ tokens: Token[] }>) {
   const [apagando, setApagando] = useState<Token | null>(null);
   return (
     <section className="painel bloco" aria-labelledby="titulo-contas">
-      <div className="topo-painel"><div><h2 id="titulo-contas" tabIndex={-1} ref={topo}>Contas da Cloudflare</h2><small className="fraco">O token fica criptografado e nunca aparece na tela.</small></div>
-        <button type="button" className="botao" onClick={() => setConectando(true)}>Conectar conta</button>
+      <div className="topo-painel"><div><h2 id="titulo-contas" tabIndex={-1} ref={topo}>{t("Contas da Cloudflare")}</h2><small className="fraco">{t("O token fica criptografado e nunca aparece na tela.")}</small></div>
+        <button type="button" className="botao" onClick={() => setConectando(true)}>{t("Conectar conta")}</button>
       </div>
       {!dados && <div className="dentro"><AvisoErro erro={erro} /></div>}
-      {dados?.tokens.length === 0 && <p className="sem-visitas">Nenhuma conta ainda. Conecte a sua para o painel emitir e renovar os certificados.</p>}
+      {dados?.tokens.length === 0 && <p className="sem-visitas">{t("Nenhuma conta ainda. Conecte a sua para o painel emitir e renovar os certificados.")}</p>}
       {!!dados?.tokens.length && (
         <ul className="linhas">
-          {dados.tokens.map((t) => (
-            <li key={t.id} className="linha curta">
+          {dados.tokens.map((tk) => (
+            <li key={tk.id} className="linha curta">
               <div>
-                <b><bdi>{nomeDaConta(t)}</bdi></b>
-                {(t.nome || t.zonas.length > 3) && <Dominios zonas={t.zonas} />}
-                <small>guardado {quando(t.criado)}</small>
+                <b><bdi>{nomeDaConta(tk)}</bdi></b>
+                {(tk.nome || tk.zonas.length > 3) && <Dominios zonas={tk.zonas} />}
+                <small>{t("guardado %s", quando(tk.criado))}</small>
               </div>
               <div className="grupo">
-                <button type="button" className="botao" aria-label={`Renomear conta ${nomeDaConta(t)}`} onClick={() => setRenomeando(t)}>Renomear</button>
-                <button type="button" className="botao" aria-label={`Trocar token de ${nomeDaConta(t)}`} onClick={() => setAberto(t)}>Trocar token</button>
-                <button type="button" className="botao" aria-label={`Apagar conta ${nomeDaConta(t)}`} onClick={() => setApagando(t)}>Apagar</button>
+                <button type="button" className="botao" aria-label={t("Renomear conta %s", nomeDaConta(tk))} onClick={() => setRenomeando(tk)}>{t("Renomear")}</button>
+                <button type="button" className="botao" aria-label={t("Trocar token de %s", nomeDaConta(tk))} onClick={() => setAberto(tk)}>{t("Trocar token")}</button>
+                <button type="button" className="botao" aria-label={t("Apagar conta %s", nomeDaConta(tk))} onClick={() => setApagando(tk)}>{t("Apagar")}</button>
               </div>
             </li>
           ))}

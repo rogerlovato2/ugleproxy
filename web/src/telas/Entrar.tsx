@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { type Entrada, type ErroApi, pedir } from "../api";
 import { AvisoErro, Campo, Titulo } from "../componentes/basicos";
+import { t } from "../i18n";
 
 export function Entrar({ expirou, pronto }: { expirou: boolean; pronto: () => void }) {
   const [ocupado, setOcupado] = useState(false);
@@ -15,7 +16,7 @@ export function Entrar({ expirou, pronto }: { expirou: boolean; pronto: () => vo
     const usuario = campos.namedItem("usuario") as HTMLInputElement;
     const senha = campos.namedItem("senha") as HTMLInputElement;
     setErro(null);
-    setFalta({ usuario: usuario.value.trim() ? undefined : "Digite o usuário.", senha: senha.value ? undefined : "Digite a senha." });
+    setFalta({ usuario: usuario.value.trim() ? undefined : t("Digite o usuário."), senha: senha.value ? undefined : t("Digite a senha.") });
     if (!usuario.value.trim()) return usuario.focus();
     if (!senha.value) return senha.focus();
     setOcupado(true);
@@ -34,17 +35,17 @@ export function Entrar({ expirou, pronto }: { expirou: boolean; pronto: () => vo
   if (faltaCodigo) return <CodigoDoCelular pronto={pronto} voltar={(e) => { setErro(e); setFaltaCodigo(false); }} />;
   return (
     <div className="assistente">
-      <Titulo aba="Entrar">{expirou ? "Entre de novo para continuar" : "Entrar no painel"}</Titulo>
-      <p className="abertura">{expirou ? "Sua sessão terminou: depois de entrar, você volta para onde estava." : "Digite seu usuário e sua senha."}</p>
+      <Titulo aba={t("Entrar")}>{expirou ? t("Entre de novo para continuar") : t("Entrar no painel")}</Titulo>
+      <p className="abertura">{expirou ? t("Sua sessão terminou: depois de entrar, você volta para onde estava.") : t("Digite seu usuário e sua senha.")}</p>
       <form onSubmit={entrar} noValidate>
-        <Campo rotulo="Usuário" name="usuario" autoComplete="username" erro={falta.usuario} />
-        <Campo rotulo="Senha" name="senha" type="password" autoComplete="current-password" erro={falta.senha} />
+        <Campo rotulo={t("Usuário")} name="usuario" autoComplete="username" erro={falta.usuario} />
+        <Campo rotulo={t("Senha")} name="senha" type="password" autoComplete="current-password" erro={falta.senha} />
         <AvisoErro erro={erro} />
-        <div className="rodape"><button className="botao forte" aria-disabled={ocupado}>{ocupado ? "Entrando" : "Entrar"}</button></div>
+        <div className="rodape"><button className="botao forte" aria-disabled={ocupado}>{ocupado ? t("Entrando") : t("Entrar")}</button></div>
       </form>
       <details className="guia">
-        <summary>Esqueci a senha</summary>
-        <p>Quem tem acesso ao servidor pode trocar a do primeiro administrador. Lá, o comando <code>ugleproxy redefinir-senha</code> apaga a senha e o código no celular dele e mostra um código. Para criar outra, abra o endereço do painel com <code>#codigo=CODIGO</code> no fim, com o código mostrado no lugar de CODIGO. Seus sites continuam no ar.</p>
+        <summary>{t("Esqueci a senha")}</summary>
+        <p>{t("Quem tem acesso ao servidor pode trocar a do primeiro administrador. Lá, o comando")} <code>ugleproxy redefinir-senha</code> {t("apaga a senha e o código no celular dele e mostra um código. Para criar outra, abra o endereço do painel com")} <code>#codigo=CODIGO</code> {t("no fim, com o código mostrado no lugar de CODIGO. Seus sites continuam no ar.")}</p>
       </details>
     </div>
   );
@@ -60,7 +61,7 @@ function CodigoDoCelular({ pronto, voltar }: { pronto: () => void; voltar: (erro
     if (ocupado) return;
     const codigo = e.currentTarget.elements.namedItem("codigo") as HTMLInputElement;
     setErro(null);
-    setFalta(codigo.value.trim() ? "" : "Digite o código.");
+    setFalta(codigo.value.trim() ? "" : t("Digite o código."));
     if (!codigo.value.trim()) return codigo.focus();
     setOcupado(true);
     try {
@@ -77,14 +78,14 @@ function CodigoDoCelular({ pronto, voltar }: { pronto: () => void; voltar: (erro
 
   return (
     <div className="assistente">
-      <Titulo aba="Entrar">Digite o código do celular</Titulo>
-      <p className="abertura">Abra o aplicativo de códigos no celular e digite os 6 números do ugleproxy.</p>
+      <Titulo aba={t("Entrar")}>{t("Digite o código do celular")}</Titulo>
+      <p className="abertura">{t("Abra o aplicativo de códigos no celular e digite os 6 números do ugleproxy.")}</p>
       <form onSubmit={enviar} noValidate>
-        <Campo rotulo="Código" name="codigo" autoComplete="one-time-code" erro={falta} dica="Sem o celular, use um dos seus códigos de recuperação." />
+        <Campo rotulo={t("Código")} name="codigo" autoComplete="one-time-code" erro={falta} dica={t("Sem o celular, use um dos seus códigos de recuperação.")} />
         <AvisoErro erro={erro} />
         <div className="rodape">
-          <button type="button" className="botao quieto" onClick={() => voltar(null)}>Voltar</button>
-          <button className="botao forte" aria-disabled={ocupado}>{ocupado ? "Entrando" : "Entrar"}</button>
+          <button type="button" className="botao quieto" onClick={() => voltar(null)}>{t("Voltar")}</button>
+          <button className="botao forte" aria-disabled={ocupado}>{ocupado ? t("Entrando") : t("Entrar")}</button>
         </div>
       </form>
     </div>

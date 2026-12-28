@@ -202,7 +202,7 @@ func conferirEndereco(endereco string) error {
 		return err
 	}
 	if nome != endereco {
-		return fmt.Errorf("o endereço não está no formato final: use %s", nome)
+		return fmt.Errorf("o endereço não está no formato final: use o nome %s", nome)
 	}
 	return nil
 }

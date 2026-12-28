@@ -2,18 +2,19 @@ import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "re
 import { type ErroApi, type Lugares, pedir } from "../api";
 import { contar, frase, horaMinuto, nomePais, numero, visivel } from "../formato";
 import { useConsulta, useLembrado, useRola } from "../ganchos";
+import { idiomaAtual, LOCALE, t } from "../i18n";
 import { casador, corDe, type Desenho, type Faixa, faixas, type Forma, type Linha, linhas } from "../mapa";
 import { Bandeira } from "./basicos";
 
 const PERIODOS = [
-  { dias: 30, nome: "30 dias", quando: "nos últimos 30 dias" }, { dias: 60, nome: "60 dias", quando: "nos últimos 60 dias" }, { dias: 90, nome: "90 dias", quando: "nos últimos 90 dias" },
-  { dias: 120, nome: "120 dias", quando: "nos últimos 120 dias" }, { dias: 180, nome: "6 meses", quando: "nos últimos 6 meses" }, { dias: 365, nome: "1 ano", quando: "no último ano" },
+  { dias: 30, get nome() { return t("30 dias"); }, get quando() { return t("nos últimos 30 dias"); } }, { dias: 60, get nome() { return t("60 dias"); }, get quando() { return t("nos últimos 60 dias"); } }, { dias: 90, get nome() { return t("90 dias"); }, get quando() { return t("nos últimos 90 dias"); } },
+  { dias: 120, get nome() { return t("120 dias"); }, get quando() { return t("nos últimos 120 dias"); } }, { dias: 180, get nome() { return t("6 meses"); }, get quando() { return t("nos últimos 6 meses"); } }, { dias: 365, get nome() { return t("1 ano"); }, get quando() { return t("no último ano"); } },
 ];
 /** O mesmo do Painel. */
 const INTERVALO = 15_000;
 const NENHUMA: Forma[] = [];
 
-const visitantes = (n: number) => contar(n, "visitante", "visitantes");
+const visitantes = (n: number) => contar(n, t("visitante"), t("visitantes"));
 const rota = (dias: number, pais: string) => `/api/mapa?${new URLSearchParams({ dias: String(dias), ...(pais && { pais }) })}`;
 
 /** Uma rota por linha: o estado que a base escreve de dois jeitos soma as cidades dos dois. */
@@ -53,19 +54,19 @@ export function Mapa() {
     atual.current!.focus({ preventScroll: true });
     atual.current!.closest("ol")!.scrollIntoView({ block: "nearest" });
   }, [pais, estado]);
-  const trilha = [{ nome: "Mundo", para: { pais: "", estado: "" } }, ...(pais ? [{ nome: nomePais(pais), para: { pais, estado: "" } }] : []), ...(estado ? [{ nome: visivel(estado), para: { pais, estado } }] : [])];
+  const trilha = [{ nome: t("Mundo"), para: { pais: "", estado: "" } }, ...(pais ? [{ nome: nomePais(pais), para: { pais, estado: "" } }] : []), ...(estado ? [{ nome: visivel(estado), para: { pais, estado } }] : [])];
   return (
     <section className="painel mapa" aria-labelledby="titulo-mapa">
       <div className="topo-painel">
         <div>
-          <h2 id="titulo-mapa">De onde acessam</h2>
-          <p className="fraco">Visitantes únicos por dia {PERIODOS.find((p) => p.dias === dias)!.quando}. Cada endereço conta uma vez por dia em cada site.</p>
+          <h2 id="titulo-mapa">{t("De onde acessam")}</h2>
+          <p className="fraco">{t("Visitantes únicos por dia %s. Cada endereço conta uma vez por dia em cada site.", PERIODOS.find((p) => p.dias === dias)!.quando)}</p>
         </div>
-        <select className="botao" aria-label="Período do mapa" value={dias} onChange={(e) => setDias(Number(e.target.value))}>
+        <select className="botao" aria-label={t("Período do mapa")} value={dias} onChange={(e) => setDias(Number(e.target.value))}>
           {PERIODOS.map((p) => <option key={p.dias} value={p.dias}>{p.nome}</option>)}
         </select>
       </div>
-      <ol className="trilha" aria-label="Lugar aberto no mapa">
+      <ol className="trilha" aria-label={t("Lugar aberto no mapa")}>
         {trilha.map(({ nome, para }, i) => (
           <li key={i}>{i === trilha.length - 1
             ? <b ref={atual} tabIndex={-1} aria-current="location"><bdi>{nome}</bdi></b>
@@ -101,13 +102,13 @@ function Nivel({ dias, pais, estado, mundo, ir }: NivelProps) {
   return (
     <div className="nivel" aria-busy={de !== caminho}>
       {desenho.dados && <Formas desenho={desenho.dados} pais={pais} lista={lista} estado={estado} aberta={aberta} vista={vista} ver={setVista} abrir={abrir} />}
-      {!desenho.dados && !semMapa && (desenho.erro || mundo.erro ? <Falha erro={(desenho.erro ?? mundo.erro)!} oQue="O mapa não carregou." tentar={desenho.erro ? desenho.recarregar : mundo.recarregar} /> : <Carregando />)}
-      {semMapa && <p className="dica fora-do-mapa">Este país não tem mapa por estado.</p>}
+      {!desenho.dados && !semMapa && (desenho.erro || mundo.erro ? <Falha erro={(desenho.erro ?? mundo.erro)!} oQue={t("O mapa não carregou.")} tentar={desenho.erro ? desenho.recarregar : mundo.recarregar} /> : <Carregando />)}
+      {semMapa && <p className="dica fora-do-mapa">{t("Este país não tem mapa por estado.")}</p>}
       {estado
         ? <Cidades key={estado} rotas={nomes.map((n) => `${de}&${new URLSearchParams({ estado: n })}`).join("\n")} />
         : <>
           <ForaDoMapa dados={dados} pais={pais} lista={desenho.dados ? lista : []} />
-          <Barras titulo={!pais ? "Países" : pais === "BR" ? "Estados" : "Estados e províncias"} lista={lista} pais={!pais} vista={vista?.forma} ver={(l) => setVista(l && l.forma ? { forma: l.forma } : null)} abrir={abrir} vazia={dados} />
+          <Barras titulo={!pais ? t("Países") : pais === "BR" ? t("Estados") : t("Estados e províncias")} lista={lista} pais={!pais} vista={vista?.forma} ver={(l) => setVista(l && l.forma ? { forma: l.forma } : null)} abrir={abrir} vazia={dados} />
           <Velhos consulta={consulta} />
         </>}
     </div>
@@ -117,30 +118,30 @@ function Nivel({ dias, pais, estado, mundo, ir }: NivelProps) {
 function Cidades({ rotas }: { rotas: string }) {
   const consulta = useConsulta<Lugares>(rotas, INTERVALO, buscarLugares);
   const { dados, de, erro } = consulta;
-  if (!dados || (erro && de !== rotas)) return erro ? <Falha erro={erro} tentar={consulta.recarregar} /> : <p className="fraco fora-do-mapa" role="status">Carregando as cidades.</p>;
+  if (!dados || (erro && de !== rotas)) return erro ? <Falha erro={erro} tentar={consulta.recarregar} /> : <p className="fraco fora-do-mapa" role="status">{t("Carregando as cidades.")}</p>;
   const { fora, desconhecido } = dados;
   return (
     <div className="nivel" aria-busy={de !== rotas}>
-      <Barras titulo="Cidades" lista={linhas(dados.lugares, NENHUMA)} vazia={dados} />
-      {fora > 0 && <p className="dica fora-do-mapa">E mais {visitantes(fora)} em cidades menores.</p>}
-      {desconhecido > 0 && <p className="dica fora-do-mapa">{visitantes(desconhecido)} sem cidade conhecida.</p>}
+      <Barras titulo={t("Cidades")} lista={linhas(dados.lugares, NENHUMA)} vazia={dados} />
+      {fora > 0 && <p className="dica fora-do-mapa">{t("E mais %s em cidades menores.", visitantes(fora))}</p>}
+      {desconhecido > 0 && <p className="dica fora-do-mapa">{t("%s sem cidade conhecida.", visitantes(desconhecido))}</p>}
       <Velhos consulta={consulta} />
     </div>
   );
 }
 
 const Velhos = ({ consulta: { erro, em } }: { consulta: { erro?: ErroApi; em?: Date } }) => (
-  <div role="status">{erro && em && <p className="dica fora-do-mapa">Sem notícias novas: estes números são das {horaMinuto(em)}. Esta tela tenta de novo sozinha.</p>}</div>
+  <div role="status">{erro && em && <p className="dica fora-do-mapa">{t("Sem notícias novas: estes números são das %s. Esta tela tenta de novo sozinha.", horaMinuto(em))}</p>}</div>
 );
 
 const Falha = ({ erro, oQue, tentar }: { erro: ErroApi; oQue?: string; tentar: () => void }) => (
   <div className="falha-mapa" role="alert">
     <p><strong>{oQue ?? frase(erro.causa.erro)}</strong> <span className="fraco">{oQue && frase(erro.causa.erro)} {frase(erro.causa.acao)}</span></p>
-    <button type="button" className="botao" onClick={tentar}>Tentar de novo</button>
+    <button type="button" className="botao" onClick={tentar}>{t("Tentar de novo")}</button>
   </div>
 );
 
-const Carregando = () => <><div className="osso osso-mapa" aria-hidden="true" /><p className="so-leitor" role="status">Carregando o mapa.</p></>;
+const Carregando = () => <><div className="osso osso-mapa" aria-hidden="true" /><p className="so-leitor" role="status">{t("Carregando o mapa.")}</p></>;
 
 /** x e y só com o mouse ou o dedo. Pelas barras, a etiqueta fica no meio da forma. */
 type Vista = { forma: Forma; x?: number; y?: number };
@@ -157,7 +158,7 @@ function Formas({ desenho: { largura, altura, formas, quadros }, pais, lista, es
   return (
     <>
       <div className="quadro-mapa" ref={quadro}>
-        <svg viewBox={`0 0 ${largura} ${altura}`} role="img" aria-label={`${pais ? `Mapa de ${nomePais(pais)} por estado` : "Mapa do mundo por país"}. ${estado ? `A lista abaixo é das cidades de ${visivel(estado)}` : "A lista abaixo tem os mesmos números"}.`} onMouseLeave={() => ver(null)}>
+        <svg viewBox={`0 0 ${largura} ${altura}`} role="img" aria-label={`${pais ? t("Mapa de %s por estado", nomePais(pais)) : t("Mapa do mundo por país")}. ${estado ? t("A lista abaixo é das cidades de %s", visivel(estado)) : t("A lista abaixo tem os mesmos números")}.`} onMouseLeave={() => ver(null)}>
           {quadros?.map(([x, y, l, a], i) => <rect key={i} x={x} y={y} width={l} height={a} rx="12" />)}
           {formas.map((f, i) => {
             const linha = porForma.get(f);
@@ -190,22 +191,21 @@ function Etiqueta({ vista: { forma, x, y }, quadro, indice, nome, total }: { vis
   if (!onde) return null;
   return (
     <div className={`etiqueta ${onde.y < 70 ? "embaixo" : ""}`} aria-hidden="true" style={{ left: `clamp(100px, ${onde.x}px, 100% - 100px)`, top: onde.y }}>
-      <b>{total ? visitantes(total) : "Nenhum visitante"}</b><span><bdi>{nome}</bdi></span>
+      <b>{total ? visitantes(total) : t("Nenhum visitante")}</b><span><bdi>{nome}</bdi></span>
     </div>
   );
 }
 
 const Legenda = ({ cortes }: { cortes: Faixa[] }) => (
-  <ul className="legenda" aria-label="Cores do mapa, em visitantes">
-    <li><i />Nenhum</li>
+  <ul className="legenda" aria-label={t("Cores do mapa, em visitantes")}>
+    <li><i />{t("Nenhum")}</li>
     {cortes.map(({ de, cor }, i) => {
       const ate = cortes[i + 1] && cortes[i + 1]!.de - 1;
-      return <li key={cor}><i className={`cor-${cor}`} />{ate === undefined ? `${numero(de)} ou mais` : ate === de ? numero(de) : `${numero(de)} a ${numero(ate)}`}</li>;
+      return <li key={cor}><i className={`cor-${cor}`} />{ate === undefined ? t("%s ou mais", numero(de)) : ate === de ? numero(de) : t("%s a %s", numero(de), numero(ate))}</li>;
     })}
   </ul>
 );
 
-const NOMES = new Intl.ListFormat("pt-BR");
 /** Quantos nomes sem forma cabem no texto. Todos estão nas barras. */
 const SOLTAS = 5;
 
@@ -214,13 +214,13 @@ function ForaDoMapa({ dados: { local, desconhecido, fora }, pais, lista }: { dad
   const soltas = lista.filter((l) => !l.forma);
   const sem = desconhecido + fora + soma(soltas), todos = desconhecido + fora + soma(lista);
   const partes = [
-    ...(local ? [`${visitantes(local)} da rede local`] : []),
-    ...(desconhecido ? [`${visitantes(desconhecido)} ${pais ? "sem estado conhecido" : "sem localização"}`] : []),
-    ...(fora ? [`${visitantes(fora)} de outros lugares`] : []),
+    ...(local ? [t("%s da rede local", visitantes(local))] : []),
+    ...(desconhecido ? [pais ? t("%s sem estado conhecido", visitantes(desconhecido)) : t("%s sem localização", visitantes(desconhecido))] : []),
+    ...(fora ? [t("%s de outros lugares", visitantes(fora))] : []),
     ...soltas.slice(0, SOLTAS).map((l) => `${nomeDe(l.nome, !pais)} (${numero(l.total)})`),
-    ...(soltas.length > SOLTAS ? [`${contar(soltas.length - SOLTAS, "outro lugar", "outros lugares")} da lista abaixo (${numero(soma(soltas.slice(SOLTAS)))})`] : []),
+    ...(soltas.length > SOLTAS ? [t("%s da lista abaixo (%s)", contar(soltas.length - SOLTAS, t("outro lugar"), t("outros lugares")), numero(soma(soltas.slice(SOLTAS))))] : []),
   ];
-  return partes.length > 0 && <p className="dica fora-do-mapa">{pais && lista.length > 0 && sem > todos / 2 && <strong>A maior parte não aparece no mapa: {numero(sem)} de {visitantes(todos)}. </strong>}Fora do mapa: {NOMES.format(partes)}.</p>;
+  return partes.length > 0 && <p className="dica fora-do-mapa">{pais && lista.length > 0 && sem > todos / 2 && <strong>{t("A maior parte não aparece no mapa: %s de %s.", numero(sem), visitantes(todos))} </strong>}{t("Fora do mapa: %s.", new Intl.ListFormat(LOCALE[idiomaAtual()]).format(partes))}</p>;
 }
 
 type BarrasProps = { titulo: string; lista: Linha[]; vazia: Lugares; /** Os nomes são códigos de país. */ pais?: boolean; vista?: Forma; ver?: (l: Linha | null) => void; abrir?: (l: Linha) => void };
@@ -230,9 +230,9 @@ function Barras({ titulo, lista, vazia, pais = false, vista, ver, abrir }: Barra
   const rola = useRola(ul, lista.length);
   if (!lista.length) {
     return vazia.local + vazia.desconhecido > 0
-      ? <p className="fraco fora-do-mapa">Nenhum visitante com lugar conhecido neste período.</p>
-      : !abrir ? <p className="fraco fora-do-mapa">Nenhum visitante deste estado neste período.</p>
-      : <div className="falha-mapa"><p><strong>Ainda não há visitantes</strong><br /><span className="fraco">Quando alguém abrir um site, o lugar aparece aqui.</span></p></div>;
+      ? <p className="fraco fora-do-mapa">{t("Nenhum visitante com lugar conhecido neste período.")}</p>
+      : !abrir ? <p className="fraco fora-do-mapa">{t("Nenhum visitante deste estado neste período.")}</p>
+      : <div className="falha-mapa"><p><strong>{t("Ainda não há visitantes")}</strong><br /><span className="fraco">{t("Quando alguém abrir um site, o lugar aparece aqui.")}</span></p></div>;
   }
   return (
     <>
@@ -243,7 +243,7 @@ function Barras({ titulo, lista, vazia, pais = false, vista, ver, abrir }: Barra
             <>
               <span>{pais && <span className="bandeira" aria-hidden="true"><Bandeira pais={l.nome} /></span>}<bdi>{nomeDe(l.nome, pais)}</bdi></span>
               <i style={{ width: `${Math.max(1, (l.total / lista[0]!.total) * 100)}%` }} />
-              <b>{numero(l.total)}<span className="so-leitor"> {l.total === 1 ? "visitante" : "visitantes"}</span></b>
+              <b>{numero(l.total)}<span className="so-leitor"> {l.total === 1 ? t("visitante") : t("visitantes")}</span></b>
             </>
           );
           return (

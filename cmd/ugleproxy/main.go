@@ -25,6 +25,7 @@ import (
 	"ugleproxy/internal/cofre"
 	"ugleproxy/internal/copia"
 	"ugleproxy/internal/dados"
+	"ugleproxy/internal/idioma"
 	"ugleproxy/internal/localizacao"
 	"ugleproxy/internal/nginxconf"
 	"ugleproxy/internal/publicar"
@@ -50,7 +51,7 @@ func main() {
 	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer parar()
 	if err := rodar(ctx, os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, idioma.Traduzir(err.Error()))
 		os.Exit(1)
 	}
 }
@@ -159,7 +160,7 @@ func redefinirSenha(ctx context.Context, db *dados.DB, saida io.Writer) error {
 		return err
 	}
 	// Fora da saída padrão, que só leva o código.
-	fmt.Fprintf(os.Stderr, "A senha do usuário %s foi apagada. Use o código para criar outra:\n", login)
+	fmt.Fprintln(os.Stderr, idioma.T("A senha do usuário %s foi apagada. Use o código para criar outra:", login))
 	return codigo(ctx, db, saida)
 }
 

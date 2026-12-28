@@ -12,9 +12,19 @@ umask 077
 
 PASTA=/opt/ugleproxy
 
+# Sem o arquivo das traduções, tudo funciona em inglês. Só vale o da instalação: ao lado deste
+# script, que pode estar em uma pasta de qualquer um, o root carregaria um arquivo plantado.
+idioma=en
+# shellcheck disable=SC2059 # o formato é sempre um texto deste script
+t() { printf "$1\n" "${@:2}"; }
+if [ -r "$PASTA/idiomas.sh" ]; then
+    # shellcheck source=idiomas.sh
+    . "$PASTA/idiomas.sh"
+fi
+
 # parar CAUSA AÇÃO
 parar() {
-    printf '\nA restauração não começou: %s.\n%s\n' "$1" "$2" >&2
+    t '\nThe restore did not start: %s.\n%s' "$1" "$2" >&2
     exit 1
 }
 
@@ -31,12 +41,12 @@ terminar() {
         # Só existe ainda se este script foi interrompido. O programa termina ou desfaz antes de sair.
         docker stop -t 120 ugleproxy-restaurar >/dev/null 2>&1
         if pela_metade; then
-            printf '\nA restauração parou no meio. O painel ficou parado de propósito e os sites continuam no ar.\nCorrija a causa acima e rode este script de novo, sem nenhum arquivo, para terminar.\n' >&2
+            t '\nThe restore stopped halfway. The panel was left stopped on purpose and the sites are still running.\nFix the cause above and run this script again, without any file, to finish.' >&2
             [ $codigo -ne 0 ] || codigo=1
         elif docker compose -f "$PASTA/compose.yaml" up -d --wait --wait-timeout 180 >/dev/null 2>&1; then
-            echo 'O painel está no ar.' >&2
+            t 'The panel is running.' >&2
         else
-            echo "O painel não subiu. Veja o motivo com: cd $PASTA && docker compose logs painel" >&2
+            t 'The panel did not start. See the reason with: %s' "cd $PASTA && docker compose logs painel" >&2
             [ $codigo -ne 0 ] || codigo=1
         fi
     fi
@@ -44,14 +54,14 @@ terminar() {
 }
 
 [ $# -le 1 ] && [ "${1--}" != '' ] || {
-    echo 'uso: restaurar.sh [ARQUIVO | - | --diaria]. A senha da cópia é pedida no terminal.' >&2
+    t 'usage: restaurar.sh [FILE | - | --diaria]. The password of the copy is asked in the terminal.' >&2
     exit 1
 }
-[ "$(id -u)" = 0 ] || parar "é preciso ser root" "Rode com sudo."
-[ -e "$PASTA/compose.yaml" ] || parar "o ugleproxy não está instalado neste servidor" "Rode instalar.sh primeiro. Não precisa criar a senha do painel."
-{ true < /dev/tty; } 2>/dev/null || parar "não há um terminal para digitar a senha da cópia" "Entre no servidor com \"ssh -t\" e rode de novo."
+[ "$(id -u)" = 0 ] || parar "$(t 'you need to be root')" "$(t 'Run it with sudo.')"
+[ -e "$PASTA/compose.yaml" ] || parar "$(t 'ugleproxy is not installed on this server')" "$(t 'Run instalar.sh first. You do not need to create the panel password.')"
+{ true < /dev/tty; } 2>/dev/null || parar "$(t 'there is no terminal to type the password of the copy')" "$(t 'Log in to the server with "ssh -t" and run it again.')"
 exec 9> "$PASTA/.trava"
-flock -n 9 || parar "uma instalação ou outra restauração está em andamento" "Espere ela terminar e rode de novo."
+flock -n 9 || parar "$(t 'an installation or another restore is in progress')" "$(t 'Wait for it to finish and run it again.')"
 dados=$(docker volume inspect -f '{{.Mountpoint}}' ugleproxy_dados)
 imagem=$(docker compose -f "$PASTA/compose.yaml" config --images | grep '^ugleproxy-painel:')
 
@@ -68,10 +78,10 @@ if [ $# = 1 ] && [ "$1" != --diaria ]; then
         cat > "$recebida"
         arquivo=$recebida
     else
-        [ -f "$1" ] || parar "o arquivo $1 não existe" "Confira o caminho."
+        [ -f "$1" ] || parar "$(t 'the file %s does not exist' "$1")" "$(t 'Check the path.')"
         arquivo=$(cd "$(dirname -- "$1")" && pwd -P)/$(basename -- "$1")
     fi
-    [[ $arquivo != *:* ]] || parar "o caminho do arquivo tem dois-pontos" "Mude o nome do arquivo ou da pasta e rode de novo."
+    [[ $arquivo != *:* ]] || parar "$(t 'the file path has a colon')" "$(t 'Rename the file or the folder and run it again.')"
     opcoes=(-v "$arquivo:/copia:ro")
     set -- /copia
 fi
@@ -81,6 +91,6 @@ docker compose -f "$PASTA/compose.yaml" stop painel
 # CHOWN entrega os arquivos ao painel e DAC_OVERRIDE abre as pastas dele.
 docker run --rm -it --name ugleproxy-restaurar --pull never --network none --read-only --tmpfs /tmp \
     --user 0:0 --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --security-opt no-new-privileges \
-    --memory 1g --pids-limit 100 \
+    --memory 1g --pids-limit 100 -e IDIOMA="$idioma" \
     -v ugleproxy_dados:/dados -v ugleproxy_conf:/conf -v "$PASTA/segredos:/segredos" ${opcoes[@]+"${opcoes[@]}"} \
     "$imagem" restaurar "$@" < /dev/tty

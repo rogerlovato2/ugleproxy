@@ -17,12 +17,14 @@ if [ "${1:-}" != no-servidor ]; then
     (cd "$raiz" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -tags integracao -o "$tmp/integracao" ./testes)
     ssh -o BatchMode=yes "$UGLEPROXY_TESTE" 'rm -rf /opt/ugleproxy-testes && mkdir -p /opt/ugleproxy-testes/certa'
     COPYFILE_DISABLE=1 tar --no-xattrs --exclude=node_modules --exclude=dist -C "$raiz" -cf - \
-        .dockerignore Dockerfile compose.yaml compose.porta-baixa.yaml instalar.sh restaurar.sh go.mod go.sum cmd internal proxy web testes/ciclo.sh -C "$tmp" integracao |
+        .dockerignore Dockerfile compose.yaml compose.porta-baixa.yaml instalar.sh restaurar.sh idiomas.sh go.mod go.sum cmd internal proxy web testes/ciclo.sh -C "$tmp" integracao |
         ssh -o BatchMode=yes "$UGLEPROXY_TESTE" 'tar --no-same-owner -xf - -C /opt/ugleproxy-testes/certa'
     ssh -o BatchMode=yes "$UGLEPROXY_TESTE" "bash /opt/ugleproxy-testes/certa/testes/ciclo.sh no-servidor $apagar"
     exit
 fi
 
+# As comparações abaixo são com os textos em português.
+export IDIOMA=pt
 PASTA=/opt/ugleproxy
 T=/opt/ugleproxy-testes
 PAINEL=https://127.0.0.1:9443

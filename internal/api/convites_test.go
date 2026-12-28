@@ -293,7 +293,7 @@ func TestAcoesDocumentadas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, tabela, _ := strings.Cut(string(doc), "| `acao` | O que aconteceu | `alvo` |")
+	_, tabela, _ := strings.Cut(string(doc), "| `acao` | What happened | `alvo` |")
 	tabela, _, _ = strings.Cut(tabela, "\n\n")
 	noDoc := map[string]bool{}
 	for _, m := range regexp.MustCompile("`([a-z_]+)`").FindAllStringSubmatch(tabela, -1) {

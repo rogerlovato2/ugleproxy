@@ -2,57 +2,58 @@ import { type ReactNode, useEffect, useState } from "react";
 import { type Andamento, type Causa, type ErroApi, type Etapa, LIMITE_DNS, pedir, type Site, type Sites } from "../api";
 import { dataCurta, frase, linkDoSite } from "../formato";
 import { useConsulta, useFluxo } from "../ganchos";
+import { t } from "../i18n";
 import { Aviso, AvisoErro, Copiar, Icone, SemAtualizar, TextoCausa, type TipoIcone } from "./basicos";
 import { CertProprio, SemCriptografia } from "./Destino";
 import { Fechar, Janela } from "./Janela";
 import { TrocarToken } from "./Token";
 
 const icones: Record<Etapa["estado"], TipoIcone> = { espera: "espera", andamento: "andamento", concluida: "ok", aviso: "alerta", erro: "erro" };
-const nomes: Record<Etapa["nome"], [fazendo: string, feito: string]> = {
-  destino: ["Testar o destino", "Destino respondendo"],
-  certificado: ["Emitir o certificado", "Certificado pronto"],
-  publicacao: ["Publicar o site", "Site publicado"],
-  dns: ["Conferir o DNS", "DNS apontando para o lugar certo"],
-  remocao: ["Remover o site", "Site removido"],
-};
+const nomes = (): Record<Etapa["nome"], [fazendo: string, feito: string]> => ({
+  destino: [t("Testar o destino"), t("Destino respondendo")],
+  certificado: [t("Emitir o certificado"), t("Certificado pronto")],
+  publicacao: [t("Publicar o site"), t("Site publicado")],
+  dns: [t("Conferir o DNS"), t("DNS apontando para o lugar certo")],
+  remocao: [t("Remover o site"), t("Site removido")],
+});
 
 /** Título e texto de cada momento de uma operação. */
 function textos(a: Andamento, nome: string, site: Site | undefined, fora: boolean, faltaDNS: boolean): [titulo: string, texto: string] {
   const naFila = a.situacao === "andamento" && a.etapas.length > 0 && a.etapas.every((e) => e.estado === "espera");
-  const espera = "Outra mudança está terminando. Esta é a próxima da fila.";
+  const espera = t("Outra mudança está terminando. Esta é a próxima da fila.");
   if (a.operacao === "remover") {
-    return a.situacao === "falhou" ? [`${nome} não foi removido`, "Ele continua como estava."] : [`Removendo ${nome}`, naFila ? espera : "Ele sai da lista quando terminar."];
+    return a.situacao === "falhou" ? [t("%s não foi removido", nome), t("Ele continua como estava.")] : [t("Removendo %s", nome), naFila ? espera : t("Ele sai da lista quando terminar.")];
   }
   if (a.operacao === "pausar") {
-    if (a.situacao === "andamento") return [`Pausando ${nome}`, naFila ? espera : "O site atende até a mudança terminar."];
-    if (a.situacao === "falhou") return [`${nome} não foi pausado`, "Ele continua no ar."];
+    if (a.situacao === "andamento") return [t("Pausando %s", nome), naFila ? espera : t("O site atende até a mudança terminar.")];
+    if (a.situacao === "falhou") return [t("%s não foi pausado", nome), t("Ele continua no ar.")];
   } else if (a.operacao === "continuar") {
-    if (a.situacao === "andamento") return [`Tirando ${nome} da pausa`, naFila ? espera : "O aviso de pausa fica até a mudança terminar."];
-    if (a.situacao === "falhou") return [`${nome} não saiu da pausa`, "Quem abrir ainda vê o aviso."];
+    if (a.situacao === "andamento") return [t("Tirando %s da pausa", nome), naFila ? espera : t("O aviso de pausa fica até a mudança terminar.")];
+    if (a.situacao === "falhou") return [t("%s não saiu da pausa", nome), t("Quem abrir ainda vê o aviso.")];
   } else if (a.operacao === "mudar_destino") {
-    if (a.situacao === "andamento") return [`Mudando o destino de ${nome}`, naFila ? espera : site?.pausado ? "O site segue em pausa." : "O destino atual atende até a mudança terminar."];
-    if (a.situacao === "falhou") return [`O destino de ${nome} não mudou`, "O destino anterior continua valendo."];
-    if (site?.estado === "nao_publicado") return [`${nome} mudou de destino`, "O destino novo vale na próxima publicação."];
-    if (site?.pausado) return [`${nome} mudou de destino`, "O destino novo vale quando o site sair da pausa."];
+    if (a.situacao === "andamento") return [t("Mudando o destino de %s", nome), naFila ? espera : site?.pausado ? t("O site segue em pausa.") : t("O destino atual atende até a mudança terminar.")];
+    if (a.situacao === "falhou") return [t("O destino de %s não mudou", nome), t("O destino anterior continua valendo.")];
+    if (site?.estado === "nao_publicado") return [t("%s mudou de destino", nome), t("O destino novo vale na próxima publicação.")];
+    if (site?.pausado) return [t("%s mudou de destino", nome), t("O destino novo vale quando o site sair da pausa.")];
   } else if (a.operacao === "mudar_certificado") {
-    if (a.situacao === "andamento") return [`Mudando o certificado de ${nome}`, naFila ? espera : "O certificado atual atende até a mudança terminar."];
-    if (a.situacao === "falhou") return [`O certificado de ${nome} não mudou`, "O certificado anterior continua valendo."];
-    if (site?.estado === "nao_publicado") return [`${nome} mudou de certificado`, "O certificado novo vale na próxima publicação."];
-    if (site?.pausado) return [`${nome} mudou de certificado`, "O certificado novo já vale. O site segue em pausa."];
+    if (a.situacao === "andamento") return [t("Mudando o certificado de %s", nome), naFila ? espera : t("O certificado atual atende até a mudança terminar.")];
+    if (a.situacao === "falhou") return [t("O certificado de %s não mudou", nome), t("O certificado anterior continua valendo.")];
+    if (site?.estado === "nao_publicado") return [t("%s mudou de certificado", nome), t("O certificado novo vale na próxima publicação.")];
+    if (site?.pausado) return [t("%s mudou de certificado", nome), t("O certificado novo já vale. O site segue em pausa.")];
   } else if (a.operacao === "mudar_opcoes") {
-    if (a.situacao === "andamento") return [`Mudando as opções de ${nome}`, naFila ? espera : "As opções atuais valem até a mudança terminar."];
-    if (a.situacao === "falhou") return [`As opções de ${nome} não mudaram`, "As opções anteriores continuam valendo."];
-    if (site?.estado === "nao_publicado") return [`${nome} mudou de opções`, "As opções novas valem na próxima publicação."];
-    if (site?.pausado) return [`${nome} mudou de opções`, "O site segue em pausa."];
+    if (a.situacao === "andamento") return [t("Mudando as opções de %s", nome), naFila ? espera : t("As opções atuais valem até a mudança terminar.")];
+    if (a.situacao === "falhou") return [t("As opções de %s não mudaram", nome), t("As opções anteriores continuam valendo.")];
+    if (site?.estado === "nao_publicado") return [t("%s mudou de opções", nome), t("As opções novas valem na próxima publicação.")];
+    if (site?.pausado) return [t("%s mudou de opções", nome), t("O site segue em pausa.")];
   } else {
-    if (a.situacao === "andamento") return [`Publicando ${nome}`, naFila ? espera : "O certificado pode levar alguns minutos. Pode fechar esta janela: o trabalho continua no servidor."];
-    if (a.situacao === "falhou") return [`${nome} não foi publicado`, "Nada mudou nos outros sites deste servidor."];
+    if (a.situacao === "andamento") return [t("Publicando %s", nome), naFila ? espera : t("O certificado pode levar alguns minutos. Pode fechar esta janela: o trabalho continua no servidor.")];
+    if (a.situacao === "falhou") return [t("%s não foi publicado", nome), t("Nada mudou nos outros sites deste servidor.")];
   }
-  if (site?.pausado) return [`${nome} está em pausa`, "Quem abrir vê um aviso. As configurações ficam guardadas."];
-  if (fora) return ["Publicado, destino fora do ar", `${nome} só abre quando o destino responder${faltaDNS ? " e o DNS estiver criado" : ""}.`];
-  if (a.operacao === "mudar_destino") return [`${nome} mudou de destino`, site?.destino.url ? `Os hits agora vão para ${site.destino.url}.` : ""];
-  if (a.operacao === "mudar_opcoes") return [`${nome} mudou de opções`, "As opções novas já valem."];
-  return [`${nome} está no ar`, faltaDNS ? "Falta só o DNS, para as pessoas chegarem até ele." : "O certificado será renovado automaticamente."];
+  if (site?.pausado) return [t("%s está em pausa", nome), t("Quem abrir vê um aviso. As configurações ficam guardadas.")];
+  if (fora) return [t("Publicado, destino fora do ar"), faltaDNS ? t("%s só abre quando o destino responder e o DNS estiver criado.", nome) : t("%s só abre quando o destino responder.", nome)];
+  if (a.operacao === "mudar_destino") return [t("%s mudou de destino", nome), site?.destino.url ? t("Os hits agora vão para %s.", site.destino.url) : ""];
+  if (a.operacao === "mudar_opcoes") return [t("%s mudou de opções", nome), t("As opções novas já valem.")];
+  return [t("%s está no ar", nome), faltaDNS ? t("Falta só o DNS, para as pessoas chegarem até ele.") : t("O certificado será renovado automaticamente.")];
 }
 
 type Props = { id: number; /** O que o painel avisou ao aceitar o site. */ aviso?: Causa | null; fechar: () => void };
@@ -107,17 +108,17 @@ function Acompanhamento({ id, aviso, fechar, recomecar }: Props & { recomecar: (
   if (trocando && site) return <TrocarToken token_id={site.token_id} endereco={site.endereco} fechar={() => setTrocando(false)} aoSair={fechar} publicar={() => { setTrocando(false); void tentar(); }} />;
   if (sumiu || (andamento?.operacao === "remover" && andamento.situacao === "concluida")) {
     return (
-      <Janela key="sumiu" titulo="Este site não está mais aqui" fechar={fechar}>
-        <p className="abertura">Ele foi removido deste servidor.</p>
-        <div className="rodape"><Fechar>Fechar</Fechar></div>
+      <Janela key="sumiu" titulo={t("Este site não está mais aqui")} fechar={fechar}>
+        <p className="abertura">{t("Ele foi removido deste servidor.")}</p>
+        <div className="rodape"><Fechar>{t("Fechar")}</Fechar></div>
       </Janela>
     );
   }
   if (!site && consulta.erro) {
     return (
-      <Janela key="erro" titulo="Não deu para abrir o andamento" fechar={fechar}>
+      <Janela key="erro" titulo={t("Não deu para abrir o andamento")} fechar={fechar}>
         <AvisoErro erro={consulta.erro} />
-        <div className="rodape"><Fechar>Fechar</Fechar><button type="button" className="botao forte" onClick={recomecar}>Tentar de novo</button></div>
+        <div className="rodape"><Fechar>{t("Fechar")}</Fechar><button type="button" className="botao forte" onClick={recomecar}>{t("Tentar de novo")}</button></div>
       </Janela>
     );
   }
@@ -136,7 +137,7 @@ function Acompanhamento({ id, aviso, fechar, recomecar }: Props & { recomecar: (
   const etapaDNS = etapas.find((e) => e.nome === "dns") ?? dns;
   const registro = etapaDNS?.registro;
   const noAr = !!fimEm && site?.estado === "no_ar";
-  const [titulo, texto] = andamento ? textos(andamento, site?.endereco ?? "o site", site, fora, !!registro) : [site?.endereco ?? "Abrindo o site", "Buscando o andamento."];
+  const [titulo, texto] = andamento ? textos(andamento, site?.endereco ?? t("o site"), site, fora, !!registro) : [site?.endereco ?? t("Abrindo o site"), t("Buscando o andamento.")];
   const link = site && linkDoSite(site.url, site.endereco);
 
   return (
@@ -148,8 +149,8 @@ function Acompanhamento({ id, aviso, fechar, recomecar }: Props & { recomecar: (
       <SemAtualizar erro={consulta.erro} em={consulta.em} />
       {fluxo === "caido" && !fimEm && !consulta.erro && (
         <Aviso tipo="alerta">
-          <strong>O acompanhamento não respondeu.</strong> O que foi pedido continua no servidor. A tela tenta de novo sozinha.{" "}
-          <button type="button" className="link" onClick={recomecar}>Tentar de novo</button>
+          <strong>{t("O acompanhamento não respondeu.")}</strong> {t("O que foi pedido continua no servidor. A tela tenta de novo sozinha.")}{" "}
+          <button type="button" className="link" onClick={recomecar}>{t("Tentar de novo")}</button>
         </Aviso>
       )}
       {!andamento && fluxo !== "caido" && <div className="painel ossos" aria-hidden="true">{[1, 2, 3, 4].map((i) => <div key={i} className="osso" />)}</div>}
@@ -158,19 +159,19 @@ function Acompanhamento({ id, aviso, fechar, recomecar }: Props & { recomecar: (
       {falhou && andamento.causa && <Aviso tipo="erro"><TextoCausa causa={andamento.causa} /></Aviso>}
       {/* Uma seção só, com ou sem registro: o botão é sempre o mesmo e não perde o foco. */}
       {noAr && (
-        <section className={`painel ${registro ? "registro" : "linha-dns"}`} aria-label="DNS do domínio">
+        <section className={`painel ${registro ? "registro" : "linha-dns"}`} aria-label={t("DNS do domínio")}>
           {registro ? (
             <>
-              <h2>Crie este registro no DNS do domínio</h2>
-              <p className="fraco">Na Cloudflare, abra o domínio, entre em DNS e adicione um registro com estes valores. A mudança pode levar alguns minutos para valer.</p>
+              <h2>{t("Crie este registro no DNS do domínio")}</h2>
+              <p className="fraco">{t("Na Cloudflare, abra o domínio, entre em DNS e adicione um registro com estes valores. A mudança pode levar alguns minutos para valer.")}</p>
               <dl>
-                <Copiar nome="Tipo" valor={registro.tipo} />
-                <Copiar nome="Nome" valor={registro.nome} />
-                <Copiar nome="Valor" valor={registro.valor} />
+                <Copiar nome={t("Tipo")} valor={registro.tipo} />
+                <Copiar nome={t("Nome")} valor={registro.nome} />
+                <Copiar nome={t("Valor")} valor={registro.valor} />
               </dl>
             </>
           ) : <div className="fraco">{resultadoDNS(etapaDNS)}</div>}
-          <button type="button" className={`botao ${registro ? "forte" : ""}`} aria-disabled={!!ocupado} onClick={conferirDNS}>{ocupado === "dns" ? "Conferindo" : "Conferir de novo"}</button>
+          <button type="button" className={`botao ${registro ? "forte" : ""}`} aria-disabled={!!ocupado} onClick={conferirDNS}>{ocupado === "dns" ? t("Conferindo") : t("Conferir de novo")}</button>
         </section>
       )}
       {/* Vazio durante a espera, para um resultado igual ao anterior também ser anunciado. */}
@@ -179,12 +180,12 @@ function Acompanhamento({ id, aviso, fechar, recomecar }: Props & { recomecar: (
       {site?.destino.cert_proprio && fimEm && <CertProprio />}
       <AvisoErro erro={erro} />
       <div className="rodape">
-        <Fechar>Fechar</Fechar>
-        {noAr && link && <a className={`botao ${fora || registro ? "" : "forte"}`} href={link} target="_blank" rel="noreferrer">Abrir site<span className="so-leitor"> (abre em outra aba)</span></a>}
+        <Fechar>{t("Fechar")}</Fechar>
+        {noAr && link && <a className={`botao ${fora || registro ? "" : "forte"}`} href={link} target="_blank" rel="noreferrer">{t("Abrir site")}<span className="so-leitor"> {t("(abre em outra aba)")}</span></a>}
         {falhou && site?.estado === "nao_publicado" && (
           <>
-            {site.trocar_token && <button type="button" className="botao" onClick={() => setTrocando(true)}>{site.token_id ? "Trocar token" : "Conectar conta"}</button>}
-            <button type="button" className="botao forte" aria-disabled={!!ocupado} onClick={tentar}>{ocupado === "publicar" ? "Pedindo" : "Tentar de novo"}</button>
+            {site.trocar_token && <button type="button" className="botao" onClick={() => setTrocando(true)}>{site.token_id ? t("Trocar token") : t("Conectar conta")}</button>}
+            <button type="button" className="botao forte" aria-disabled={!!ocupado} onClick={tentar}>{ocupado === "publicar" ? t("Pedindo") : t("Tentar de novo")}</button>
           </>
         )}
       </div>
@@ -193,26 +194,26 @@ function Acompanhamento({ id, aviso, fechar, recomecar }: Props & { recomecar: (
 }
 
 function resultadoDNS(etapa: Etapa | null): string {
-  if (etapa?.estado === "concluida") return "O DNS aponta para o lugar certo.";
-  return etapa?.causa ? `${frase(etapa.causa.erro)} ${frase(etapa.causa.acao)}` : "Confira se o DNS do domínio aponta para este servidor.";
+  if (etapa?.estado === "concluida") return t("O DNS aponta para o lugar certo.");
+  return etapa?.causa ? `${frase(etapa.causa.erro)} ${frase(etapa.causa.acao)}` : t("Confira se o DNS do domínio aponta para este servidor.");
 }
 
 function LinhaEtapa({ etapa, site, pausando }: { etapa: Etapa; site?: Site; pausando: boolean }) {
   const { nome, estado, causa } = etapa;
   const aoLado: Record<Etapa["estado"], ReactNode> = {
-    espera: "Na espera",
-    andamento: "Em andamento",
-    aviso: "Atenção",
-    erro: "Falhou",
+    espera: t("Na espera"),
+    andamento: t("Em andamento"),
+    aviso: t("Atenção"),
+    erro: t("Falhou"),
     concluida: nome === "destino" ? `${etapa.ms} ms`
-      : nome === "certificado" && site?.certificado ? `válido até ${dataCurta(site.certificado.fim)}`
-      : nome === "publicacao" && site && !pausando ? `porta ${URL.parse(site.url)?.port || 443}` : "",
+      : nome === "certificado" && site?.certificado ? t("válido até %s", dataCurta(site.certificado.fim))
+      : nome === "publicacao" && site && !pausando ? t("porta %s", URL.parse(site.url)?.port || 443) : "",
   };
   return (
     <li className={estado === "espera" ? "na-espera" : ""}>
       <Icone tipo={icones[estado]} />
       <span>
-        {(pausando ? ["Pausar o site", "Site em pausa"] : nomes[nome])[estado === "concluida" ? 1 : 0]}
+        {(pausando ? [t("Pausar o site"), t("Site em pausa")] : nomes()[nome])[estado === "concluida" ? 1 : 0]}
         {/* A causa do erro aparece embaixo, com o que fazer. */}
         {causa && estado === "aviso" && <small><TextoCausa causa={causa} /></small>}
       </span>

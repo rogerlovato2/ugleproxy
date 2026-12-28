@@ -1,29 +1,30 @@
 import type { Avancadas, Balanceamento, NomeOpcao } from "./api";
 import { contar } from "./formato";
+import { t } from "./i18n";
 
 /** O que o site mostra decide quais campos valem. Os outros ficam guardados no rascunho para a pessoa poder voltar. */
 export type Rascunho = Avancadas & { tipo: "servico" | "pagina" | "regras" };
 export type Secao = "destino" | "regras" | "cabecalhos" | "senha" | "seguranca" | "cloudflare";
 
 export const SECOES: Record<Secao, string> = {
-  destino: "O que o site mostra",
-  regras: "Caminhos com outro destino",
-  cabecalhos: "Cabeçalhos para o destino",
-  senha: "Senha antes de abrir",
-  seguranca: "Segurança no navegador",
-  cloudflare: "Cloudflare na frente",
+  get destino() { return t("O que o site mostra"); },
+  get regras() { return t("Caminhos com outro destino"); },
+  get cabecalhos() { return t("Cabeçalhos para o destino"); },
+  get senha() { return t("Senha antes de abrir"); },
+  get seguranca() { return t("Segurança no navegador"); },
+  get cloudflare() { return t("Cloudflare na frente"); },
 };
 /** Para a lista de sites, que só recebe os nomes. */
 export const NOMES: Record<NomeOpcao, string> = {
-  outros: "mais de um destino", regras: "caminhos com outro destino", cabecalhos: "cabeçalhos", senha: "senha", pagina: "página fixa", seguranca: "segurança no navegador", cloudflare: "Cloudflare na frente",
+  get outros() { return t("mais de um destino"); }, get regras() { return t("caminhos com outro destino"); }, get cabecalhos() { return t("cabeçalhos"); }, get senha() { return t("senha"); }, get pagina() { return t("página fixa"); }, get seguranca() { return t("segurança no navegador"); }, get cloudflare() { return t("Cloudflare na frente"); },
 };
 
 export const BALANCEAMENTOS: Record<Balanceamento, { titulo: string; texto: string; resumo: string }> = {
-  "": { titulo: "Rodízio", texto: "Um hit para cada destino, na vez. Use quando os servidores são parecidos.", resumo: "em rodízio" },
-  peso: { titulo: "Rodízio com peso", texto: "O destino com peso maior recebe mais hits. Use quando um servidor é mais forte. O peso fica junto de cada destino, acima.", resumo: "por peso" },
-  menos_conexoes: { titulo: "Menos conexões", texto: "O hit vai para o destino menos ocupado na hora. Use quando alguns pedidos demoram, como vídeo ou download.", resumo: "por menos conexões" },
-  mesmo_servidor: { titulo: "Mesmo visitante, mesmo servidor", texto: "Um cookie mantém a pessoa no destino em que ela começou. Use quando o login só vale nele.", resumo: "com cada visitante no mesmo servidor" },
-  reserva: { titulo: "Reserva", texto: "O destino 1 atende tudo e os outros só entram quando ele não responde. Um erro como 503 conta como resposta. Use quando os outros são só para emergência.", resumo: "" },
+  "": { get titulo() { return t("Rodízio"); }, get texto() { return t("Um hit para cada destino, na vez. Use quando os servidores são parecidos."); }, get resumo() { return t("em rodízio"); } },
+  peso: { get titulo() { return t("Rodízio com peso"); }, get texto() { return t("O destino com peso maior recebe mais hits. Use quando um servidor é mais forte. O peso fica junto de cada destino, acima."); }, get resumo() { return t("por peso"); } },
+  menos_conexoes: { get titulo() { return t("Menos conexões"); }, get texto() { return t("O hit vai para o destino menos ocupado na hora. Use quando alguns pedidos demoram, como vídeo ou download."); }, get resumo() { return t("por menos conexões"); } },
+  mesmo_servidor: { get titulo() { return t("Mesmo visitante, mesmo servidor"); }, get texto() { return t("Um cookie mantém a pessoa no destino em que ela começou. Use quando o login só vale nele."); }, get resumo() { return t("com cada visitante no mesmo servidor"); } },
+  reserva: { get titulo() { return t("Reserva"); }, get texto() { return t("O destino 1 atende tudo e os outros só entram quando ele não responde. Um erro como 503 conta como resposta. Use quando os outros são só para emergência."); }, resumo: "" },
 };
 
 export const SEM_OPCOES: Avancadas["opcoes"] = {
@@ -60,19 +61,22 @@ export const pedidoDe = ({ versao, tipo, destino, opcoes }: Rascunho): Avancadas
 export function resumir(secao: Secao, { destino, opcoes: o }: Avancadas): string {
   switch (secao) {
     case "destino":
-      if (o.pagina) return "Mostra uma página fixa.";
-      if (o.sem_regra) return `Só abre os caminhos com regra. O resto recebe o erro ${o.sem_regra}.`;
-      if (o.outros.length && o.balanceamento !== "reserva") return `Divide os hits entre ${o.outros.length + 1} destinos, ${BALANCEAMENTOS[o.balanceamento].resumo}.`;
-      return `Envia para ${destino || "um destino que falta digitar"}${o.outros.length ? ` e deixa ${contar(o.outros.length, "destino", "destinos")} de reserva` : ""}.`;
-    case "regras": return o.regras.length ? `${contar(o.regras.length, "regra", "regras")}: ${o.regras.map((r) => r.caminho || "sem caminho").join(", ")}.` : "Desligado. Todos os caminhos vão para o mesmo lugar.";
-    case "cabecalhos": return o.cabecalhos.length ? `Manda ${o.cabecalhos.map((c) => c.nome || "um sem nome").join(", ")}.` : "Desligado.";
-    case "senha": return o.senha ? `Pede usuário e senha. O usuário é ${o.senha.usuario || "o que falta digitar"}.` : "Desligada. Qualquer pessoa abre o site.";
+      if (o.pagina) return t("Mostra uma página fixa.");
+      if (o.sem_regra) return t("Só abre os caminhos com regra. O resto recebe o erro %s.", o.sem_regra);
+      if (o.outros.length && o.balanceamento !== "reserva") return t("Divide os hits entre %s destinos, %s.", o.outros.length + 1, BALANCEAMENTOS[o.balanceamento].resumo);
+      {
+      const para = destino || t("um destino que falta digitar");
+      return o.outros.length ? t("Envia para %s e deixa %s de reserva.", para, contar(o.outros.length, t("destino"), t("destinos"))) : t("Envia para %s.", para);
+    }
+    case "regras": return o.regras.length ? `${contar(o.regras.length, t("regra"), t("regras"))}: ${o.regras.map((r) => r.caminho || t("sem caminho")).join(", ")}.` : t("Desligado. Todos os caminhos vão para o mesmo lugar.");
+    case "cabecalhos": return o.cabecalhos.length ? t("Manda %s.", o.cabecalhos.map((c) => c.nome || t("um sem nome")).join(", ")) : t("Desligado.");
+    case "senha": return o.senha ? t("Pede usuário e senha. O usuário é %s.", o.senha.usuario || t("o que falta digitar")) : t("Desligada. Qualquer pessoa abre o site.");
     case "seguranca": {
       const s = o.seguranca;
-      const ligadas = [s.hsts_dias && "só abre com HTTPS", s.nosniff && "não adivinha o tipo dos arquivos", s.referencia && "conta menos sobre de onde a pessoa veio", s.esconder_servidor && "esconde o programa do destino"].filter(Boolean).join(", ");
-      return ligadas ? `${ligadas[0]!.toUpperCase()}${ligadas.slice(1)}.` : "Desligada.";
+      const ligadas = [s.hsts_dias && t("só abre com HTTPS"), s.nosniff && t("não adivinha o tipo dos arquivos"), s.referencia && t("conta menos sobre de onde a pessoa veio"), s.esconder_servidor && t("esconde o programa do destino")].filter(Boolean).join(", ");
+      return ligadas ? `${ligadas[0]!.toUpperCase()}${ligadas.slice(1)}.` : t("Desligada.");
     }
-    case "cloudflare": return { "": "Desligada.", confiar: "Aceita hits pela Cloudflare e direto.", exigir: "Só aceita hits que vêm da Cloudflare." }[o.cloudflare];
+    case "cloudflare": return { "": t("Desligada."), confiar: t("Aceita hits pela Cloudflare e direto."), exigir: t("Só aceita hits que vêm da Cloudflare.") }[o.cloudflare];
   }
 }
 
@@ -82,7 +86,7 @@ const parte = (secao: Secao, { destino, opcoes: o }: Avancadas) => (secao === "d
 export const mudancas = (antes: Avancadas, depois: Avancadas): { secao: Secao; texto: string }[] =>
   (Object.keys(SECOES) as Secao[]).filter((s) => JSON.stringify(parte(s, antes)) !== JSON.stringify(parte(s, depois))).map((secao) => {
     const texto = resumir(secao, depois);
-    return { secao, texto: texto === resumir(secao, antes) ? `${texto} O conteúdo mudou.` : texto };
+    return { secao, texto: texto === resumir(secao, antes) ? t("%s O conteúdo mudou.", texto) : texto };
   });
 
 /** Outra pessoa salvou no meio: o que não foi mexido aqui passa a ser o dela.

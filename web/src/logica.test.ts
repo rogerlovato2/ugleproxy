@@ -4,6 +4,7 @@ import { CHEIA, LARGURAS, niveis } from "./ampulheta";
 import type { Avancadas, Mudanca, Papel, Visita } from "./api";
 import { lerCodigo, lerConvite } from "./codigo";
 import { faixaDoSite, fluxoHorizontal, fluxoVertical, larguras, principais } from "./fluxo";
+import { definirIdioma, doServidor, t } from "./i18n";
 import { atende, bandeira, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, porcento, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
 import { caminhoDoArco, DURACAO, DURACAO_NOME, forcaDoNome, lancar, maisProximo, MAX_ARCOS, type Origem, PONTOS, porNomes, projetor, trecho, type Vetor, vetor } from "./globo";
 import { mudancas, novaSenha, pedidoDe, type Rascunho, rascunhoDe, reaplicar, resumir, secaoDoCampo } from "./opcoes";
@@ -192,7 +193,7 @@ describe("quem mudou o quê", () => {
   const m = (acao: string, mais: Partial<Mudanca> = {}): Mudanca => ({ id: 1, quando: "2026-12-27T14:03:00Z", autor_id: 1, autor: "Ana", acao, alvo: "app.exemplo.com.br", papel: "", ...mais });
   test("toda ação de docs/api.md tem uma frase", () => {
     const doc = readFileSync(new URL("../../docs/api.md", import.meta.url), "utf8");
-    const tabela = doc.slice(doc.indexOf("| `acao` |"), doc.indexOf("## Novo site"));
+    const tabela = doc.slice(doc.indexOf("| `acao` |"), doc.indexOf("## New site"));
     const acoes = tabela.split("\n").flatMap((l) => [...(l.split("|")[1] ?? "").matchAll(/`([a-z_]+)`/g)].map((x) => x[1]!)).filter((a) => a !== "acao");
     expect(acoes.length).toBeGreaterThan(35);
     expect(acoes.filter((a) => fraseMudanca(m(a)).startsWith("Ana:"))).toEqual([]);
@@ -530,5 +531,38 @@ describe("interpretarLembrado", () => {
     expect(interpretarLembrado(null, 30, periodo)).toBe(30);
     expect(interpretarLembrado("quebrado", 30, periodo)).toBe(30);
     expect(interpretarLembrado("45", 30, periodo)).toBe(30);
+  });
+});
+
+describe("t (i18n)", () => {
+  test("devolve a frase em pt e preenche %s", () => {
+    expect(t("Rede local")).toBe("Rede local");
+    expect(t("Faltam %s para chegar a 12 caracteres.", 3)).toBe("Faltam 3 para chegar a 12 caracteres.");
+  });
+  test("idioma sem tradução cai na frase em pt", () => {
+    definirIdioma("en");
+    try {
+      expect(t("frase só em pt")).toBe("frase só em pt");
+    } finally {
+      definirIdioma("pt");
+    }
+  });
+  test("texto do servidor é traduzido, também o gravado antes, e o de fora fica igual", () => {
+    expect(frase("a sessão terminou")).toBe("A sessão terminou.");
+    definirIdioma("en");
+    try {
+      expect(frase("Entre de novo com a senha.")).toBe("Sign in again with your password.");
+      expect(frase("o certificado de *.exemplo.com não foi emitido: o limite de pedidos da autoridade certificadora foi atingido"))
+        .toBe("The certificate of *.exemplo.com was not issued: the certificate authority’s request limit was reached.");
+      expect(doServidor("Resposta da Cloudflare: HTTP 403, código 10000, código 9109")).toBe("Cloudflare response: HTTP 403, code 10000, code 9109");
+      definirIdioma("fr");
+      expect(doServidor("Mensagem do nginx: [emerg] bind() to 0.0.0.0:80 failed (13: Permission denied)")).toBe("Message de nginx : [emerg] bind() to 0.0.0.0:80 failed (13: Permission denied)");
+      expect(doServidor("dial tcp: <b>$& (x</b>: refused")).toBe("dial tcp: <b>$& (x</b>: refused");
+      const aninhado = "a: b [".repeat(40) + "x" + "]".repeat(40); // sem a memória, não termina
+      expect(doServidor(aninhado)).toBe(aninhado);
+      expect(doServidor("write tcp: use of closed network connection")).toBe("write tcp: use of closed network connection");
+    } finally {
+      definirIdioma("pt");
+    }
   });
 });

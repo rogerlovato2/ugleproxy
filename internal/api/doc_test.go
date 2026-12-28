@@ -66,7 +66,7 @@ func TestExemplosDoDocumentoSaoExatos(t *testing.T) {
 		{"### `POST /api/certificados`", 1, &certificadoPedido{}},
 		{"### `POST /api/certificados/enviado`", 1, &enviadoVisto{}},
 		{"### `POST /api/sites`", 1, &siteAceito{}},
-		{"## Eventos", 0, &publicar.Causa{}},
+		{"## Events", 0, &publicar.Causa{}},
 		{"### `GET /api/conta`", 0, &usuarioVisto{}},
 		{"### `GET /api/usuarios`", 0, &struct {
 			Usuarios []usuarioVisto `json:"usuarios"`

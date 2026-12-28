@@ -8,29 +8,103 @@ REPO=https://github.com/rogerlovato2/ugleproxy
 RAMO=main
 PASTA=/root/ugleproxy
 
+# As traduções ficam aqui porque este script roda sozinho, sem o idiomas.sh. A variável IDIOMA
+# não muda: instalar.sh a recebe como veio e escolhe com a mesma regra.
+escolher_idioma() {
+    local sistema=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
+    idioma=${IDIOMA:-${sistema%%[_.@]*}}
+    case $idioma in pt | en | es | fr) ;; *) idioma=en ;; esac
+}
+
+# t TEXTO [VALORES]: o texto é o formato do printf. Caminho e saída de comando são sempre valores.
+t() {
+    local formato=$1 pt='' es='' fr=''
+    shift
+    traduzir "$formato"
+    case $idioma in
+        pt) formato=${pt:-$formato} ;;
+        es) formato=${es:-$formato} ;;
+        fr) formato=${fr:-$formato} ;;
+    esac
+    # shellcheck disable=SC2059 # o formato vem deste script, nunca de fora
+    printf "$formato\n" "$@"
+}
+
+# shellcheck disable=SC2034 # quem lê pt, es e fr é t
+traduzir() {
+    case $1 in
+        '\nThe installation stopped: %s.\n%s')
+            pt="\nA instalação parou: %s.\n%s"
+            es="\nLa instalación se detuvo: %s.\n%s"
+            fr="\nL'installation s'est arrêtée : %s.\n%s" ;;
+        'unknown')
+            pt="desconhecido"
+            es="desconocido"
+            fr="inconnu" ;;
+        'this system is "%s" and ugleproxy only installs on Ubuntu or Debian')
+            pt="este sistema é \"%s\" e o ugleproxy só instala em Ubuntu ou Debian"
+            es="este sistema es \"%s\" y ugleproxy solo se instala en Ubuntu o Debian"
+            fr="ce système est \"%s\" et ugleproxy ne s'installe que sur Ubuntu ou Debian" ;;
+        'Use a server with Ubuntu 24.04 or Debian 13.')
+            pt="Use um servidor com Ubuntu 24.04 ou Debian 13."
+            es="Usa un servidor con Ubuntu 24.04 o Debian 13."
+            fr="Utilisez un serveur sous Ubuntu 24.04 ou Debian 13." ;;
+        'you need to be root')
+            pt="é preciso ser root"
+            es="hay que ser root"
+            fr="il faut être root" ;;
+        'Run it with sudo: %s')
+            pt="Rode com sudo: %s"
+            es="Ejecútalo con sudo: %s"
+            fr="Lancez-le avec sudo : %s" ;;
+        'curl is not installed')
+            pt="o curl não está instalado"
+            es="curl no está instalado"
+            fr="curl n'est pas installé" ;;
+        'Install it with: %s')
+            pt="Instale-o com: %s"
+            es="Instálalo con: %s"
+            fr="Installez-le avec : %s" ;;
+        'Downloading ugleproxy...')
+            pt="Baixando o ugleproxy..."
+            es="Descargando ugleproxy..."
+            fr="Téléchargement d'ugleproxy..." ;;
+        'the project download failed')
+            pt="o download do projeto falhou"
+            es="la descarga del proyecto falló"
+            fr="le téléchargement du projet a échoué" ;;
+        'Check the connection and whether the repository %s is reachable. Then run the command again.')
+            pt="Confira a conexão e se o repositório %s está acessível. Depois, rode o comando de novo."
+            es="Revisa la conexión y si el repositorio %s está accesible. Después, ejecuta el comando de nuevo."
+            fr="Vérifiez la connexion et que le dépôt %s est accessible. Ensuite, relancez la commande." ;;
+    esac
+}
+
 parar() {
-    printf '\nA instalação parou: %s.\n%s\n' "$1" "$2" >&2
+    t '\nThe installation stopped: %s.\n%s' "$1" "$2" >&2
     exit 1
 }
+
+escolher_idioma
 
 # Só Ubuntu ou Debian: o instalador usa o repositório de pacotes deles.
 distro=$( (. /etc/os-release && echo "${ID:-}") 2>/dev/null || true)
 case $distro in
     ubuntu | debian) ;;
-    *) parar "este sistema é \"${distro:-desconhecido}\" e o ugleproxy só instala em Ubuntu ou Debian" \
-        "Use um servidor com Ubuntu 24.04 ou Debian 13." ;;
+    *) parar "$(t 'this system is "%s" and ugleproxy only installs on Ubuntu or Debian' "${distro:-$(t 'unknown')}")" \
+        "$(t 'Use a server with Ubuntu 24.04 or Debian 13.')" ;;
 esac
 
 [ "$(id -u)" = 0 ] ||
-    parar "é preciso ser root" "Rode com sudo: curl -fsSL $REPO/raw/$RAMO/setup.sh | sudo bash"
+    parar "$(t 'you need to be root')" "$(t 'Run it with sudo: %s' "curl -fsSL $REPO/raw/$RAMO/setup.sh | sudo bash")"
 
 command -v curl >/dev/null ||
-    parar "o curl não está instalado" "Instale-o com: apt-get update && apt-get install -y curl"
+    parar "$(t 'curl is not installed')" "$(t 'Install it with: %s' 'apt-get update && apt-get install -y curl')"
 
-echo 'Baixando o ugleproxy...'
+t 'Downloading ugleproxy...'
 rm -rf "$PASTA"
 mkdir -p "$PASTA"
 curl -fsSL "$REPO/archive/refs/heads/$RAMO.tar.gz" | tar -xz --strip-components=1 -C "$PASTA" ||
-    parar "o download do projeto falhou" "Confira a conexão e se o repositório $REPO está acessível. Depois, rode o comando de novo."
+    parar "$(t 'the project download failed')" "$(t 'Check the connection and whether the repository %s is reachable. Then run the command again.' "$REPO")"
 
 exec bash "$PASTA/instalar.sh"

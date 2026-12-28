@@ -4,6 +4,7 @@ import { AvisoErro, Titulo } from "../componentes/basicos";
 import { OssosDeVisitas, Visitas } from "../componentes/Visitas";
 import { contar, visivel } from "../formato";
 import { useConsulta, useFluxo, useNaTela } from "../ganchos";
+import { t } from "../i18n";
 import { type Filtro, juntar, maisNova, passa, recomecou, rotaTrafego, SEM_FILTRO } from "../trafego";
 
 /** Quantas visitas ao vivo ficam guardadas para juntar com a página que está vindo. */
@@ -32,16 +33,16 @@ export function Trafego() {
   return (
     <>
       <div className="topo-tela">
-        <div><Titulo aba="Tráfego">Tráfego</Titulo><p className="fraco">Os hits mais recentes, na hora em que chegam.</p></div>
-        <div className="filtros" role="group" aria-label="Filtrar hits">
-          <button type="button" className="botao" aria-pressed={!filtro.erro && !filtro.fora} onClick={() => mudar({ erro: false, fora: false })}>Todos</button>
-          <button type="button" className="botao" aria-pressed={filtro.erro} onClick={() => mudar({ erro: !filtro.erro })}>Com erro</button>
-          <button type="button" className="botao" aria-pressed={filtro.fora} disabled={!resumo} aria-describedby={motivo} onClick={() => mudar({ fora: !filtro.fora })}>{pais === "BR" ? "De fora do Brasil" : "De outros países"}</button>
-          <select className="botao" aria-label="Site" disabled={!resumo} aria-describedby={motivo} value={filtro.site} onChange={(e) => mudar({ site: e.target.value })}>
-            <option value="">Todos os sites</option>
+        <div><Titulo aba={t("Tráfego")}>{t("Tráfego")}</Titulo><p className="fraco">{t("Os hits mais recentes, na hora em que chegam.")}</p></div>
+        <div className="filtros" role="group" aria-label={t("Filtrar hits")}>
+          <button type="button" className="botao" aria-pressed={!filtro.erro && !filtro.fora} onClick={() => mudar({ erro: false, fora: false })}>{t("Todos")}</button>
+          <button type="button" className="botao" aria-pressed={filtro.erro} onClick={() => mudar({ erro: !filtro.erro })}>{t("Com erro")}</button>
+          <button type="button" className="botao" aria-pressed={filtro.fora} disabled={!resumo} aria-describedby={motivo} onClick={() => mudar({ fora: !filtro.fora })}>{pais === "BR" ? t("De fora do Brasil") : t("De outros países")}</button>
+          <select className="botao" aria-label={t("Site")} disabled={!resumo} aria-describedby={motivo} value={filtro.site} onChange={(e) => mudar({ site: e.target.value })}>
+            <option value="">{t("Todos os sites")}</option>
             {resumo?.sites.map((s) => <option key={s.site} value={s.site}>{visivel(s.site)}</option>)}
           </select>
-          {motivo && <p className="dica" id={motivo}>Não deu para carregar os países e os sites. Estes filtros voltam sozinhos quando o painel responder.</p>}
+          {motivo && <p className="dica" id={motivo}>{t("Não deu para carregar os países e os sites. Estes filtros voltam sozinhos quando o painel responder.")}</p>}
         </div>
       </div>
       <Lista key={JSON.stringify([filtro, filtro.fora && pais])} filtro={filtro} pais={pais} vivas={vivas} receber={receber} aoVivo={estado === "aberto"} queda={queda} parado={parado} pausar={() => setParado(!parado)} limpar={limpar} />
@@ -136,39 +137,39 @@ function Lista({ filtro, pais, vivas, receber, aoVivo, queda, parado, pausar, li
   };
   const filtrada = filtro.erro || filtro.fora || !!filtro.site;
   const visitas = pagina?.visitas ?? [];
-  const quantas = contar(novas, "hit novo", "hits novos");
+  const quantas = contar(novas, t("hit novo"), t("hits novos"));
   return (
-    <section className="painel trafego" aria-label="Hits" onMouseLeave={() => { if (novas && !parado && scrollY <= 8) void buscar(); }}>
+    <section className="painel trafego" aria-label={t("Hits")} onMouseLeave={() => { if (novas && !parado && scrollY <= 8) void buscar(); }}>
       <div className="barra-vivo">
         {novas > 0 && !parado && !queda
-          ? <button type="button" className="botao forte" aria-disabled={!!buscando} onClick={verNovas}>Ver {quantas}</button>
-          : <p><span role="status">{queda || (parado ? "Lista pausada." : pagina && aoVivo ? "Ao vivo." : "")}</span>{novas > 0 && ` ${quantas}.`}</p>}
-        <button type="button" className="botao" onClick={pausar}>{parado ? "Continuar" : "Pausar"}</button>
+          ? <button type="button" className="botao forte" aria-disabled={!!buscando} onClick={verNovas}>{t("Ver %s", quantas)}</button>
+          : <p><span role="status">{queda || (parado ? t("Lista pausada.") : pagina && aoVivo ? t("Ao vivo.") : "")}</span>{novas > 0 && ` ${quantas}.`}</p>}
+        <button type="button" className="botao" onClick={pausar}>{parado ? t("Continuar") : t("Pausar")}</button>
       </div>
       <AvisoErro erro={erro} />
       {!pagina && !erro && <OssosDeVisitas quantos={8} />}
-      {!pagina && !erro && <p className="so-leitor" role="status">Carregando os hits.</p>}
+      {!pagina && !erro && <p className="so-leitor" role="status">{t("Carregando os hits.")}</p>}
       <div onPointerEnter={(e) => { ratoEmCima.current = e.pointerType === "mouse"; }} onPointerLeave={() => { ratoEmCima.current = false; }}>
         {visitas.length > 0 && <Visitas visitas={visitas} desde={pagina!.desde} ref={lista} />}
       </div>
       {pagina?.estado === "servidor_desconhecido" ? (
         <div className="vazio">
-          <h2>Ainda não dá para separar os hits de fora</h2>
-          <p className="fraco">O painel não sabe em que país o servidor está. Ele tenta descobrir sozinho.</p>
-          <button type="button" className="botao" onClick={limpar}>Ver todos os hits</button>
+          <h2>{t("Ainda não dá para separar os hits de fora")}</h2>
+          <p className="fraco">{t("O painel não sabe em que país o servidor está. Ele tenta descobrir sozinho.")}</p>
+          <button type="button" className="botao" onClick={limpar}>{t("Ver todos os hits")}</button>
         </div>
       ) : pagina && !visitas.length && (
         <div className="vazio">
-          <h2>{filtrada ? "Nenhum hit com esse filtro" : "Nenhum hit ainda"}</h2>
-          <p className="fraco">{filtrada ? "Nada parecido nas últimas 24 horas. Se chegar, aparece aqui na hora." : "Quando alguém abrir um site, o hit aparece aqui na hora."}</p>
-          {filtrada && <button type="button" className="botao" onClick={limpar}>Ver todos os hits</button>}
+          <h2>{filtrada ? t("Nenhum hit com esse filtro") : t("Nenhum hit ainda")}</h2>
+          <p className="fraco">{filtrada ? t("Nada parecido nas últimas 24 horas. Se chegar, aparece aqui na hora.") : t("Quando alguém abrir um site, o hit aparece aqui na hora.")}</p>
+          {filtrada && <button type="button" className="botao" onClick={limpar}>{t("Ver todos os hits")}</button>}
         </div>
       )}
       <div className="fim-lista">
         <AvisoErro erro={erroAntigas} />
-        {!pagina && erro && <button type="button" className="botao" onClick={() => buscar()}>Tentar de novo</button>}
-        {pagina?.proxima && <button type="button" className="botao" aria-disabled={!!buscando} onClick={() => buscar(pagina.proxima)}>{buscando === "antigas" ? "Buscando" : "Ver mais antigos"}</button>}
-        {pagina && !pagina.proxima && visitas.length > 0 && <p className="dica">Estes são os hits das últimas 24 horas.</p>}
+        {!pagina && erro && <button type="button" className="botao" onClick={() => buscar()}>{t("Tentar de novo")}</button>}
+        {pagina?.proxima && <button type="button" className="botao" aria-disabled={!!buscando} onClick={() => buscar(pagina.proxima)}>{buscando === "antigas" ? t("Buscando") : t("Ver mais antigos")}</button>}
+        {pagina && !pagina.proxima && visitas.length > 0 && <p className="dica">{t("Estes são os hits das últimas 24 horas.")}</p>}
       </div>
     </section>
   );

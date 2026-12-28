@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"ugleproxy/internal/dados"
+	"ugleproxy/internal/idioma"
 	"ugleproxy/internal/site"
 )
 
@@ -143,7 +144,7 @@ func Importar(ctx context.Context, db *dados.DB, pedidos []PedidoDeSite, gravar 
 		// O endereço recusado não é repetido: pode ter qualquer coisa nele.
 		nome := st.Endereco
 		if nome == "" {
-			nome = fmt.Sprintf("site %d da lista", i+1)
+			nome = idioma.T("site %s da lista", i+1)
 		}
 		var linha string
 		if j := slices.IndexFunc(existentes, mesmo); err == nil && j >= 0 {
@@ -155,14 +156,14 @@ func Importar(ctx context.Context, db *dados.DB, pedidos []PedidoDeSite, gravar 
 		} else if err == nil {
 			var c dados.Certificado
 			if c, err = s.certificadoPara(ctx, st.Endereco, e, false, s.tokenConhecido); err == nil {
-				linha = nome + ": será publicado com " + item.resumo(c)
+				linha = idioma.T("%s: será publicado com %s", nome, item.resumo(c))
 				novos++
 			}
 		}
 		if ruim, ok := errors.AsType[*site.CampoRuim](err); ok {
-			linha = nome + ": não pode ser importado: " + ruim.Campo + ": " + ruim.Texto + "."
+			linha = idioma.T("%s: não pode ser importado: %s: %s.", nome, ruim.Campo, idioma.Traduzir(ruim.Texto))
 		} else if errors.Is(err, ErrSemToken) {
-			linha = nome + ": não pode ser importado: nenhuma conta da Cloudflare salva lê este domínio. Conecte uma na tela Certificados. Se acabou de incluir o domínio em uma conta já salva, espere até 1 hora ou use Trocar token."
+			linha = idioma.T("%s: não pode ser importado: nenhuma conta da Cloudflare salva lê este domínio. Conecte uma na tela Certificados. Se acabou de incluir o domínio em uma conta já salva, espere até 1 hora ou use Trocar token.", nome)
 		} else if err != nil {
 			return err
 		}
@@ -175,7 +176,7 @@ func Importar(ctx context.Context, db *dados.DB, pedidos []PedidoDeSite, gravar 
 	if ruins > 0 || semVaga || !gravar {
 		fmt.Fprintln(saida, strings.Join(linhas, "\n"))
 		if !gravar {
-			fmt.Fprintln(saida, "Nada foi gravado: esta foi só a conferência.")
+			fmt.Fprintln(saida, idioma.T("Nada foi gravado: esta foi só a conferência."))
 		}
 		err := avisarDiferentes(saida, diferentes)
 		switch {
@@ -216,15 +217,15 @@ func Importar(ctx context.Context, db *dados.DB, pedidos []PedidoDeSite, gravar 
 			return fmt.Errorf("%s não foi guardado e os seguintes também não. Os anteriores ficaram: rode de novo para continuar: %w", item.site.Endereco, err)
 		}
 		guardados++
-		fmt.Fprintf(saida, "%s: guardado, com %s\n", item.site.Endereco, item.resumo(usado))
+		fmt.Fprintln(saida, idioma.T("%s: guardado, com %s", item.site.Endereco, item.resumo(usado)))
 	}
 	switch guardados {
 	case 0:
-		fmt.Fprintln(saida, "Nenhum site novo: nada foi gravado.")
+		fmt.Fprintln(saida, idioma.T("Nenhum site novo: nada foi gravado."))
 	case 1:
-		fmt.Fprintln(saida, "1 site guardado. O painel começa a publicar em até 1 minuto. Acompanhe na tela Sites.")
+		fmt.Fprintln(saida, idioma.T("1 site guardado. O painel começa a publicar em até 1 minuto. Acompanhe na tela Sites."))
 	default:
-		fmt.Fprintf(saida, "%d sites guardados. O painel começa a publicar em até 1 minuto. Acompanhe na tela Sites.\n", guardados)
+		fmt.Fprintln(saida, idioma.T("%s sites guardados. O painel começa a publicar em até 1 minuto. Acompanhe na tela Sites.", guardados))
 	}
 	return avisarDiferentes(saida, diferentes)
 }
@@ -234,37 +235,37 @@ func avisarDiferentes(saida io.Writer, quantos int) error {
 	if quantos == 0 {
 		return nil
 	}
-	texto := "1 site que já existe é diferente da lista e não mudou"
+	texto := idioma.T("1 site que já existe é diferente da lista e não mudou")
 	if quantos > 1 {
-		texto = fmt.Sprintf("%d sites que já existem são diferentes da lista e não mudaram", quantos)
+		texto = idioma.T("%s sites que já existem são diferentes da lista e não mudaram", quantos)
 	}
-	fmt.Fprintf(saida, "ATENÇÃO: %s. Ajuste na tela Sites, no lápis do site.\n", texto)
+	fmt.Fprintln(saida, idioma.T("ATENÇÃO: %s. Ajuste na tela Sites, no lápis do site.", texto))
 	return errors.New("ATENÇÃO: há site que já existe diferente do pedido: veja as linhas com ATENÇÃO")
 }
 
 func linhaDoExistente(existe, pedido dados.Site) (linha string, difere bool) {
 	defer func() {
 		if existe.Opcoes.Senha != nil && pedido.Opcoes.Senha != nil {
-			linha += " A senha não foi comparada."
+			linha += " " + idioma.T("A senha não foi comparada.")
 		}
 	}()
 	if nomes := diferencas(existe, pedido); len(nomes) > 0 {
-		linha = "ATENÇÃO: " + pedido.Endereco + " já existe e fica como está, mas é diferente da lista em: " + strings.Join(nomes, ", ") + "."
+		linha = idioma.T("ATENÇÃO: %s já existe e fica como está, mas é diferente da lista em: %s.", pedido.Endereco, strings.Join(nomes, ", "))
 		switch existe.Estado {
 		case dados.NaoPublicado:
-			linha += " Ele não está no ar: publique na tela Sites."
+			linha += " " + idioma.T("Ele não está no ar: publique na tela Sites.")
 		case dados.Publicando:
-			linha += " Ele ainda está sendo publicado."
+			linha += " " + idioma.T("Ele ainda está sendo publicado.")
 		}
 		return linha, true
 	}
 	switch existe.Estado {
 	case dados.NaoPublicado:
-		return pedido.Endereco + ": já existe, mas não está no ar: publique na tela Sites.", false
+		return idioma.T("%s: já existe, mas não está no ar: publique na tela Sites.", pedido.Endereco), false
 	case dados.Publicando:
-		return pedido.Endereco + ": já existe e ainda está sendo publicado.", false
+		return idioma.T("%s: já existe e ainda está sendo publicado.", pedido.Endereco), false
 	}
-	return pedido.Endereco + ": já existe e fica como está.", false
+	return idioma.T("%s: já existe e fica como está.", pedido.Endereco), false
 }
 
 // diferencas diz o que muda entre os dois, sem nenhum valor. A senha em si não é comparada, só
@@ -273,10 +274,12 @@ func diferencas(existe, pedido dados.Site) (nomes []string) {
 	a, b := existe.Opcoes, pedido.Opcoes
 	se := func(muda bool, nome string) {
 		if muda {
-			nomes = append(nomes, nome)
+			nomes = append(nomes, idioma.T(nome))
 		}
 	}
-	se((a.Senha == nil) != (b.Senha == nil), "senha antes de abrir"+quemTem(a.Senha != nil))
+	if (a.Senha == nil) != (b.Senha == nil) {
+		nomes = append(nomes, idioma.T("senha antes de abrir")+quemTem(a.Senha != nil))
+	}
 	se(a.Senha != nil && b.Senha != nil && a.Senha.Usuario != b.Senha.Usuario, "usuário da senha")
 	se(a.Cloudflare != b.Cloudflare, "cloudflare")
 	se(existe.Destino != pedido.Destino, "destino")
@@ -293,7 +296,7 @@ func diferencas(existe, pedido dados.Site) (nomes []string) {
 		}
 		o := a.Regras[i]
 		regras = regras || o.Destino != r.Destino || o.TirarPrefixo != r.TirarPrefixo
-		dasRegras = append(dasRegras, cabecalhosDiferentes(o.Cabecalhos, r.Cabecalhos, " de uma regra")...)
+		dasRegras = append(dasRegras, cabecalhosDiferentes(o.Cabecalhos, r.Cabecalhos, " "+idioma.T("de uma regra"))...)
 	}
 	se(regras, "regras por caminho")
 	nomes = append(nomes, cabecalhosDiferentes(a.Cabecalhos, b.Cabecalhos, "")...)
@@ -318,9 +321,9 @@ func pesosPorDestino(o site.Opcoes) (lista []string) {
 
 func quemTem(oSite bool) string {
 	if oSite {
-		return " (só o site tem)"
+		return " " + idioma.T("(só o site tem)")
 	}
-	return " (o site não tem)"
+	return " " + idioma.T("(o site não tem)")
 }
 
 func cabecalhosDiferentes(existe, pedido []site.Cabecalho, onde string) (nomes []string) {
@@ -329,28 +332,28 @@ func cabecalhosDiferentes(existe, pedido []site.Cabecalho, onde string) (nomes [
 	}
 	for _, c := range pedido {
 		if i := achar(existe, c.Nome); i < 0 {
-			nomes = append(nomes, "cabeçalho "+c.Nome+onde+quemTem(false))
+			nomes = append(nomes, idioma.T("cabeçalho %s", c.Nome)+onde+quemTem(false))
 		} else if o := existe[i]; o.Secreto != c.Secreto || *o.Valor != *c.Valor { // Conferir não deixa valor nulo
-			nomes = append(nomes, "cabeçalho "+c.Nome+onde)
+			nomes = append(nomes, idioma.T("cabeçalho %s", c.Nome)+onde)
 		}
 	}
 	for _, o := range existe {
 		if achar(pedido, o.Nome) < 0 {
-			nomes = append(nomes, "cabeçalho "+o.Nome+onde+quemTem(true))
+			nomes = append(nomes, idioma.T("cabeçalho %s", o.Nome)+onde+quemTem(true))
 		}
 	}
 	return nomes
 }
 
 func (i importado) resumo(c dados.Certificado) string {
-	texto := "o certificado de " + strings.Join(c.Nomes, " e ") + "."
+	texto := idioma.T("o certificado de %s.", strings.Join(c.Nomes, " "+idioma.T("e")+" "))
 	if ligadas := i.site.Opcoes.Ligadas(); len(ligadas) > 0 {
-		texto += " Opções: " + strings.Join(ligadas, ", ") + "."
+		texto += " " + idioma.T("Opções: %s.", strings.Join(ligadas, ", "))
 	} else {
-		texto += " Sem opções avançadas."
+		texto += " " + idioma.T("Sem opções avançadas.")
 	}
 	if i.sorteada {
-		texto += " A senha foi sorteada e ninguém a conhece: um administrador precisa definir outra nas opções avançadas do site."
+		texto += " " + idioma.T("A senha foi sorteada e ninguém a conhece: um administrador precisa definir outra nas opções avançadas do site.")
 	}
 	return texto
 }

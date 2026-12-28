@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, use
 import type { Resumo, Visita } from "../api";
 import { faixaDoSite, fluxoHorizontal, fluxoVertical, type No, principais } from "../fluxo";
 import { contar, numero, porcento } from "../formato";
+import { t } from "../i18n";
 import { Fechar, Janela } from "./Janela";
 
 /** Pontos no ar ao mesmo tempo: uma enxurrada de visitas não pode travar o navegador. */
@@ -61,34 +62,34 @@ export function Fluxo({ resumo, parado, receber }: { resumo: Resumo; parado: boo
               return <i key={id} className="ponto" style={faixa ? { offsetPath: `path("${faixa.ponto}")` } : { visibility: "hidden" }} onAnimationEnd={() => setPontos((antes) => antes.filter((p) => p.id !== id))} />;
             })}
             <div className="no" style={caixa(d.chegaram)}>
-              <span>Chegaram</span>
+              <span>{t("Chegaram")}</span>
               <b>{numero(total)}</b>
-              <span>{total === 1 ? "hit" : "hits"}</span>
+              <span>{total === 1 ? t("hit") : t("hits")}</span>
             </div>
             <div className="no" style={caixa(d.proxy)}>
               <span>ugleproxy</span>
-              <b>{total ? porcento(sem_erro, total) : "Pronto"}</b>
-              <span>{total ? "atendidos sem erro" : "esperando hits"}</span>
+              <b>{total ? porcento(sem_erro, total) : t("Pronto")}</b>
+              <span>{total ? t("atendidos sem erro") : t("esperando hits")}</span>
             </div>
             <ul>
               {sites.map((s, i) => {
                 const lugar = { ...caixa(d.destinos[i]!), height: "auto", minHeight: deitado ? 68 : 64 };
-                const visitas = <span>{contar(s.total, "hit", "hits")}</span>;
+                const visitas = <span>{contar(s.total, t("hit"), t("hits"))}</span>;
                 return i < 5
                   ? <li key={s.nome} className="no destino" style={lugar}><strong><bdi>{s.nome}</bdi></strong>{visitas}</li>
-                  : <li key="outros"><button type="button" className="no destino abre" style={lugar} onClick={() => setAberta(true)}><strong>Outros sites</strong>{visitas}</button></li>;
+                  : <li key="outros"><button type="button" className="no destino abre" style={lugar} onClick={() => setAberta(true)}><strong>{t("Outros sites")}</strong>{visitas}</button></li>;
               })}
             </ul>
           </>
         )}
       </div>
       {aberta && (
-        <Janela titulo="Outros sites" fechar={() => setAberta(false)}>
-          <p className="abertura">Últimas 24 horas</p>
+        <Janela titulo={t("Outros sites")} fechar={() => setAberta(false)}>
+          <p className="abertura">{t("Últimas 24 horas")}</p>
           {outros.length
-            ? <ul className="lista-curta outros" tabIndex={0} aria-label="Hits por site">{outros.map((s) => <li key={s.nome}><bdi>{s.nome}</bdi><small>{contar(s.total, "hit", "hits")}</small></li>)}</ul>
-            : <p>Nenhum outro site recebeu hits.</p>}
-          <div className="rodape"><Fechar>Fechar</Fechar></div>
+            ? <ul className="lista-curta outros" tabIndex={0} aria-label={t("Hits por site")}>{outros.map((s) => <li key={s.nome}><bdi>{s.nome}</bdi><small>{contar(s.total, t("hit"), t("hits"))}</small></li>)}</ul>
+            : <p>{t("Nenhum outro site recebeu hits.")}</p>}
+          <div className="rodape"><Fechar>{t("Fechar")}</Fechar></div>
         </Janela>
       )}
     </>

@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import type { Posicao, Visita } from "../api";
 import { APAGAR_NOME, type Arco, type Camera, caminhoDoArco, DURACAO, DURACAO_NOME, forcaDoNome, lancar, maisProximo, PONTOS, porNomes, projetor, trecho, type Vetor, vetor } from "../globo";
 import { bandeira, cidadeEEstado, nomePais, situacaoVisita, visivel } from "../formato";
+import { t } from "../i18n";
 
 /** Quantos lugares de visitas recentes continuam marcados depois do arco. */
 const MARCADOS = 40;
@@ -173,7 +174,7 @@ export function Globo({ servidor, girando, receber }: Props) {
     };
   }, [lat, lon, receber]);
 
-  return <canvas ref={canvas} role="img" aria-label="Globo com a origem dos hits. As listas de países e de hits trazem os mesmos dados." />;
+  return <canvas ref={canvas} role="img" aria-label={t("Globo com a origem dos hits. As listas de países e de hits trazem os mesmos dados.")} />;
 }
 
 function camera(tela: HTMLCanvasElement, { lat, lon }: Cena): Camera {

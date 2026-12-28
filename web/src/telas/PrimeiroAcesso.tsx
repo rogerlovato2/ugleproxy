@@ -3,6 +3,7 @@ import { type ErroApi, pedir } from "../api";
 import { lerCodigo } from "../codigo";
 import { FormAcesso } from "../componentes/Acesso";
 import { AvisoErro, Campo, Titulo } from "../componentes/basicos";
+import { t } from "../i18n";
 
 type Props = { codigo: string; setCodigo: (c: string) => void; pronto: () => void };
 
@@ -25,17 +26,17 @@ function FaltaCodigo({ erro, usar }: { erro: ErroApi | null; usar: (codigo: stri
     const input = e.currentTarget.elements.namedItem("codigo") as HTMLInputElement;
     const codigo = lerCodigo(input.value);
     if (codigo) return usar(codigo);
-    setFalta("Isso não parece o link nem o código. Copie de novo, inteiro.");
+    setFalta(t("Isso não parece o link nem o código. Copie de novo, inteiro."));
     input.focus();
   };
   return (
     <div className="assistente">
-      <Titulo aba="Primeiro acesso">Abra o link da instalação</Titulo>
-      <p className="abertura">No fim da instalação, o servidor mostrou um link que termina com um código de uso único. Ele prova que foi você quem instalou.</p>
+      <Titulo aba={t("Primeiro acesso")}>{t("Abra o link da instalação")}</Titulo>
+      <p className="abertura">{t("No fim da instalação, o servidor mostrou um link que termina com um código de uso único. Ele prova que foi você quem instalou.")}</p>
       <AvisoErro erro={erro} />
       <form onSubmit={enviar} noValidate>
-        <Campo rotulo="Link ou código" name="codigo" type="password" autoComplete="off" erro={falta} dica="Cole aqui o link inteiro ou só a parte depois de #codigo=." />
-        <div className="rodape"><button className="botao forte">Continuar</button></div>
+        <Campo rotulo={t("Link ou código")} name="codigo" type="password" autoComplete="off" erro={falta} dica={t("Cole aqui o link inteiro ou só a parte depois de #codigo=.")} />
+        <div className="rodape"><button className="botao forte">{t("Continuar")}</button></div>
       </form>
     </div>
   );
@@ -44,9 +45,9 @@ function FaltaCodigo({ erro, usar }: { erro: ErroApi | null; usar: (codigo: stri
 function CriarSenha({ codigo, pronto, recusado }: { codigo: string; pronto: () => void; recusado: (e: ErroApi) => void }) {
   return (
     <div className="assistente">
-      <Titulo aba="Primeiro acesso">Crie sua conta</Titulo>
-      <p className="abertura">Com ela você entra no painel e cuida de tudo por aqui.</p>
-      <FormAcesso comNome botao="Criar conta" esperando="Criando" enviar={async (dados) => {
+      <Titulo aba={t("Primeiro acesso")}>{t("Crie sua conta")}</Titulo>
+      <p className="abertura">{t("Com ela você entra no painel e cuida de tudo por aqui.")}</p>
+      <FormAcesso comNome botao={t("Criar conta")} esperando={t("Criando")} enviar={async (dados) => {
         try {
           await pedir("POST", "/api/senha", { codigo, ...dados });
           pronto();
