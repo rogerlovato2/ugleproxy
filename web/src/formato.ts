@@ -5,8 +5,20 @@ const loc = () => LOCALE[idiomaAtual()];
 
 export const numero = (n: number) => n.toLocaleString(loc());
 
-/** Em francês o zero é singular. O chinês não tem plural: vale a segunda forma. */
-export const contar = (n: number, um: string, varios: string) => `${numero(n)} ${(n === 1 && idiomaAtual() !== "zh") || (n === 0 && idiomaAtual() === "fr") ? um : varios}`;
+const RUSSO = new Intl.PluralRules("ru");
+
+/** Em francês o zero é singular e o chinês não tem plural. O russo tem dois, "de 2 a 4|de 5 em diante", conforme o fim do número. */
+export function plural(n: number, um: string, varios: string): string {
+  const idioma = idiomaAtual();
+  if (idioma === "ru") {
+    const [poucos = "", muitos = poucos] = varios.split("|");
+    const forma = RUSSO.select(n);
+    return forma === "one" ? um : forma === "few" ? poucos : muitos;
+  }
+  return (n === 1 && idioma !== "zh") || (n === 0 && idioma === "fr") ? um : varios;
+}
+
+export const contar = (n: number, um: string, varios: string) => `${numero(n)} ${plural(n, um, varios)}`;
 
 /** Também traduz: é por aqui que passa todo texto do servidor. */
 export function frase(texto: string): string {
@@ -70,7 +82,8 @@ export function quando(data: string, agora = new Date(), fuso?: string): string 
 export function dataLonga(data: string | number, agora = new Date(), fuso?: string): string {
   const ano = (x: Date) => x.toLocaleDateString(loc(), { year: "numeric", timeZone: fuso });
   const d = new Date(data);
-  return d.toLocaleDateString(loc(), { day: "numeric", month: "long", year: ano(d) === ano(agora) ? undefined : "numeric", timeZone: fuso });
+  return d.toLocaleDateString(loc(), { day: "numeric", month: "long", year: ano(d) === ano(agora) ? undefined : "numeric", timeZone: fuso })
+    .replace(/\sг\.$/, ""); // O "г." do russo viraria ".." no fim da frase.
 }
 
 export function tamanho(bytes: number): string {

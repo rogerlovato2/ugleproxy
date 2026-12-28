@@ -2,21 +2,23 @@ import { useSyncExternalStore } from "react";
 import servidorEn from "../../idiomas/en.json";
 import servidorEs from "../../idiomas/es.json";
 import servidorFr from "../../idiomas/fr.json";
+import servidorRu from "../../idiomas/ru.json";
 import servidorZh from "../../idiomas/zh.json";
 import en from "./en";
 import es from "./es";
 import fr from "./fr";
+import ru from "./ru";
 import zh from "./zh";
 
 /** Idiomas do painel. O nome de cada um aparece no próprio idioma no seletor. */
-export const IDIOMAS = { pt: "Português", en: "English", es: "Español", fr: "Français", zh: "简体中文" } as const;
+export const IDIOMAS = { pt: "Português", en: "English", es: "Español", fr: "Français", ru: "Русский", zh: "简体中文" } as const;
 export type Idioma = keyof typeof IDIOMAS;
 
 /** Locale BCP-47 para números e datas (Intl). */
-export const LOCALE: Record<Idioma, string> = { pt: "pt-BR", en: "en", es: "es", fr: "fr", zh: "zh-CN" };
+export const LOCALE: Record<Idioma, string> = { pt: "pt-BR", en: "en", es: "es", fr: "fr", ru: "ru", zh: "zh-CN" };
 
 // Chave natural: a frase em pt-BR é a chave. pt não precisa de mapa; o que faltar cai no pt.
-const DIC: Record<Idioma, Record<string, string>> = { pt: {}, en, es, fr, zh };
+const DIC: Record<Idioma, Record<string, string>> = { pt: {}, en, es, fr, ru, zh };
 
 const ehIdioma = (x: unknown): x is Idioma => typeof x === "string" && x in IDIOMAS;
 
@@ -80,7 +82,7 @@ export function t(pt: string, ...args: (string | number)[]): string {
   return base.replace(/%s/g, () => String(args[i++] ?? ""));
 }
 
-const SERVIDOR: Record<Idioma, Record<string, string>> = { pt: {}, en: servidorEn, es: servidorEs, fr: servidorFr, zh: servidorZh };
+const SERVIDOR: Record<Idioma, Record<string, string>> = { pt: {}, en: servidorEn, es: servidorEs, fr: servidorFr, ru: servidorRu, zh: servidorZh };
 
 type Padrao = { exp: RegExp; pt: string; traducao: string; peso: number; soJunta: boolean };
 type DoServidor = { frases: Map<string, [pt: string, traducao: string]>; padroes: Padrao[] };

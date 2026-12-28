@@ -5,7 +5,7 @@ import type { Avancadas, Mudanca, Papel, Visita } from "./api";
 import { lerCodigo, lerConvite } from "./codigo";
 import { faixaDoSite, fluxoHorizontal, fluxoVertical, larguras, principais } from "./fluxo";
 import { definirIdioma, doServidor, t } from "./i18n";
-import { atende, bandeira, contar, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, porcento, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
+import { atende, bandeira, contar, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, plural, porcento, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
 import { caminhoDoArco, DURACAO, DURACAO_NOME, forcaDoNome, lancar, maisProximo, MAX_ARCOS, type Origem, PONTOS, porNomes, projetor, trecho, type Vetor, vetor } from "./globo";
 import { mudancas, novaSenha, pedidoDe, type Rascunho, rascunhoDe, reaplicar, resumir, secaoDoCampo } from "./opcoes";
 import { fraseMudanca } from "./registro";
@@ -561,6 +561,15 @@ describe("t (i18n)", () => {
       const aninhado = "a: b [".repeat(40) + "x" + "]".repeat(40); // sem a memória, não termina
       expect(doServidor(aninhado)).toBe(aninhado);
       expect(doServidor("write tcp: use of closed network connection")).toBe("write tcp: use of closed network connection");
+    } finally {
+      definirIdioma("pt");
+    }
+  });
+
+  test("russo: a palavra segue o fim do número", () => {
+    definirIdioma("ru");
+    try {
+      expect([0, 1, 2, 5, 11, 12, 21, 24, 111].map((n) => plural(n, "a", "b|c")).join("")).toBe("cabcccabc");
     } finally {
       definirIdioma("pt");
     }

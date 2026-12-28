@@ -11,7 +11,7 @@ const textos = (page: Page) => page.evaluate(() => [document.title, document.bod
 // Só de pedir, a API simulada entra no lugar da de verdade.
 test.beforeEach(({ api }) => void api);
 
-for (const [idioma, titulo] of Object.entries({ en: "Certificates", es: "Certificados", fr: "Certificats", zh: "证书" })) {
+for (const [idioma, titulo] of Object.entries({ en: "Certificates", es: "Certificados", fr: "Certificats", ru: "Сертификаты", zh: "证书" })) {
   test(`${idioma}: todas as telas traduzidas e sem rolagem lateral`, async ({ page }, info) => {
     await page.addInitScript((x) => localStorage.setItem("idioma", x), idioma);
     for (const tela of TELAS) {

@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { Resumo, Visita } from "../api";
 import { faixaDoSite, fluxoHorizontal, fluxoVertical, type No, principais } from "../fluxo";
-import { contar, numero, porcento } from "../formato";
+import { contar, numero, plural, porcento } from "../formato";
 import { t } from "../i18n";
 import { Fechar, Janela } from "./Janela";
 
@@ -64,7 +64,7 @@ export function Fluxo({ resumo, parado, receber }: { resumo: Resumo; parado: boo
             <div className="no" style={caixa(d.chegaram)}>
               <span>{t("Chegaram")}</span>
               <b>{numero(total)}</b>
-              <span>{total === 1 ? t("hit") : t("hits")}</span>
+              <span>{plural(total, t("hit"), t("hits"))}</span>
             </div>
             <div className="no" style={caixa(d.proxy)}>
               <span>ugleproxy</span>

@@ -30,7 +30,7 @@ type dicionario struct {
 	ponto   string // o do fim da frase
 }
 
-var dicionarios = map[string]func() *dicionario{"en": abrir("en"), "es": abrir("es"), "fr": abrir("fr"), "zh": abrir("zh")}
+var dicionarios = map[string]func() *dicionario{"en": abrir("en"), "es": abrir("es"), "fr": abrir("fr"), "ru": abrir("ru"), "zh": abrir("zh")}
 
 // atual é nil em português, que também vale sem IDIOMA ou com um valor desconhecido.
 func atual() *dicionario {

@@ -726,6 +726,7 @@ func TestPausado(t *testing.T) {
 		linhas := strings.Split(mapa, "\n")
 		paginas := [][3]string{{"default", "en", "This site is paused. Come back later."}, {`"~*^pt([-,;]|$)"`, "pt-BR", "Este site está em pausa. Volte mais tarde."},
 			{`"~*^es([-,;]|$)"`, "es", "Este sitio está en pausa. Vuelve más tarde."}, {`"~*^fr([-,;]|$)"`, "fr", "Ce site est en pause. Revenez plus tard."},
+			{`"~*^ru([-,;]|$)"`, "ru", "Этот сайт на паузе. Зайдите позже."},
 			{`"~*^zh([-,;]|$)"`, "zh-CN", "本站点已暂停，请稍后再来。"}}
 		if len(linhas) != len(paginas) || strings.Count(conf, "map $") != 1 {
 			t.Fatalf("veio:\n%s", conf)

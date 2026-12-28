@@ -1,6 +1,6 @@
 import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { type ErroApi, type Lugares, pedir } from "../api";
-import { contar, frase, horaMinuto, nomePais, numero, visivel } from "../formato";
+import { contar, frase, horaMinuto, nomePais, numero, plural, visivel } from "../formato";
 import { useConsulta, useLembrado, useRola } from "../ganchos";
 import { idiomaAtual, LOCALE, t } from "../i18n";
 import { casador, corDe, type Desenho, type Faixa, faixas, type Forma, type Linha, linhas } from "../mapa";
@@ -243,7 +243,7 @@ function Barras({ titulo, lista, vazia, pais = false, vista, ver, abrir }: Barra
             <>
               <span>{pais && <span className="bandeira" aria-hidden="true"><Bandeira pais={l.nome} /></span>}<bdi>{nomeDe(l.nome, pais)}</bdi></span>
               <i style={{ width: `${Math.max(1, (l.total / lista[0]!.total) * 100)}%` }} />
-              <b>{numero(l.total)}<span className="so-leitor"> {l.total === 1 ? t("visitante") : t("visitantes")}</span></b>
+              <b>{numero(l.total)}<span className="so-leitor"> {plural(l.total, t("visitante"), t("visitantes"))}</span></b>
             </>
           );
           return (

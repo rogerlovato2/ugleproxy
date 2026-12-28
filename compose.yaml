@@ -47,7 +47,7 @@ services:
       PORTA_HTTPS: ${PORTA_HTTPS:?rode instalar.sh}
       PORTA_HTTPS_PUBLICA: ${PORTA_HTTPS_PUBLICA:?rode instalar.sh}
       ACME_DIRETORIO: ${ACME_DIRETORIO:-}
-      # O idioma das respostas dos comandos: pt, en, es, fr ou zh.
+      # O idioma das respostas dos comandos: pt, en, es, fr, ru ou zh.
       IDIOMA: ${IDIOMA:-en}
       # O fuso do servidor: a cópia diária do banco é às 3h daqui.
       TZ: ${FUSO:?rode instalar.sh}

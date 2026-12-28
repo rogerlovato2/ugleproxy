@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import en from "./en";
 import es from "./es";
 import fr from "./fr";
+import ru from "./ru";
 import zh from "./zh";
 
 const fontes = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.ts"], { query: "?raw", import: "default", eager: true });
@@ -22,11 +23,21 @@ function chaves(arquivo: string, codigo: string): string[] {
 }
 
 const usadas = new Set(Object.entries(fontes).flatMap(([arquivo, codigo]) => chaves(arquivo, codigo)));
+const contadas = new Set(Object.values(fontes).flatMap((codigo) =>
+  [...codigo.matchAll(/\b(?:contar|plural)\([^"]*"[^"]*"\), t\("([^"]*)"\)/g)].map((m) => m[1]!)));
 const lacunas = (s: string) => s.split("%s").length;
 
-test.each(Object.entries({ en, es, fr, zh }))("%s tem todos os textos do painel, com os mesmos %%s", (_, dic) => {
+test.each(Object.entries({ en, es, fr, ru, zh }))("%s tem todos os textos do painel, com os mesmos %%s", (_, dic) => {
   expect(usadas.size).toBeGreaterThan(1000);
   expect([...usadas].filter((k) => !dic[k])).toEqual([]);
   expect(Object.keys(dic).filter((k) => lacunas(k) !== lacunas(dic[k]!))).toEqual([]);
   expect(Object.keys(dic).sort()).toEqual(Object.keys(en).sort());
+});
+
+test("russo: as duas formas do plural só onde contar escolhe uma", () => {
+  expect(Object.keys(ru).filter((k) => ru[k]!.split("|").length > 1).sort()).toEqual([...contadas].sort());
+  // As mesmas chaves não aparecem soltas, onde a barra iria para a tela.
+  const soltas = Object.values(fontes).flatMap((codigo) => [...codigo.matchAll(/t\("([^"]*)"\)/g)].map((m) => m[1]!));
+  const noContador = Object.values(fontes).flatMap((codigo) => [...codigo.matchAll(/\b(?:contar|plural)\([^"]*"[^"]*"\), t\("([^"]*)"\)/g)].map((m) => m[1]!));
+  for (const k of contadas) expect(soltas.filter((x) => x === k).length, k).toBe(noContador.filter((x) => x === k).length);
 });
