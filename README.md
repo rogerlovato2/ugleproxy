@@ -37,3 +37,7 @@ The choice is saved as `IDIOMA` in `/opt/ugleproxy/.env`.
 ## Manual
 
 Switching to real certificates, your own certificates, load balancing, pausing sites, advanced options, importing many sites at once, resetting the password, who can open the panel, backups and hit location: see [docs/manual.md](docs/manual.md).
+
+## License
+
+[MIT](LICENSE).
