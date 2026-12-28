@@ -2,6 +2,10 @@
 
 Publishes sites over HTTPS and shows their hits live in a web panel, in English, Portuguese, Spanish and French. Every request that reaches a site is a hit. It runs two containers: `proxy`, with nginx, and `painel`, the panel. With the panel stopped, the sites stay up.
 
+![ugleproxy dashboard in the light and dark themes, on a computer and on a phone](docs/images/panel.png)
+
+![Live hits, visitor map, certificates and users screens](docs/images/screens.png)
+
 ## Install
 
 You need an amd64 server with Ubuntu 24.04 or Debian 13: set aside 2 GB of memory and 10 GB of disk. On the server, as root:
