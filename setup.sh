@@ -13,70 +13,82 @@ PASTA=/root/ugleproxy
 escolher_idioma() {
     local sistema=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
     idioma=${IDIOMA:-${sistema%%[_.@]*}}
-    case $idioma in pt | en | es | fr) ;; *) idioma=en ;; esac
+    case $idioma in pt | en | es | fr | zh) ;; *) idioma=en ;; esac
 }
 
 # t TEXTO [VALORES]: o texto é o formato do printf. Caminho e saída de comando são sempre valores.
 t() {
-    local formato=$1 pt='' es='' fr=''
+    local formato=$1 pt='' es='' fr='' zh=''
     shift
     traduzir "$formato"
     case $idioma in
         pt) formato=${pt:-$formato} ;;
         es) formato=${es:-$formato} ;;
         fr) formato=${fr:-$formato} ;;
+        zh) formato=${zh:-$formato} ;;
     esac
     # shellcheck disable=SC2059 # o formato vem deste script, nunca de fora
     printf "$formato\n" "$@"
 }
 
-# shellcheck disable=SC2034 # quem lê pt, es e fr é t
+# shellcheck disable=SC2034 # quem lê pt, es, fr e zh é t
 traduzir() {
     case $1 in
         '\nThe installation stopped: %s.\n%s')
             pt="\nA instalação parou: %s.\n%s"
             es="\nLa instalación se detuvo: %s.\n%s"
-            fr="\nL'installation s'est arrêtée : %s.\n%s" ;;
+            fr="\nL'installation s'est arrêtée : %s.\n%s"
+            zh="\n安装已停止：%s。\n%s" ;;
         'unknown')
             pt="desconhecido"
             es="desconocido"
-            fr="inconnu" ;;
+            fr="inconnu"
+            zh="未知" ;;
         'this system is "%s" and ugleproxy only installs on Ubuntu or Debian')
             pt="este sistema é \"%s\" e o ugleproxy só instala em Ubuntu ou Debian"
             es="este sistema es \"%s\" y ugleproxy solo se instala en Ubuntu o Debian"
-            fr="ce système est \"%s\" et ugleproxy ne s'installe que sur Ubuntu ou Debian" ;;
+            fr="ce système est \"%s\" et ugleproxy ne s'installe que sur Ubuntu ou Debian"
+            zh="此系统是「%s」，而 ugleproxy 只能安装在 Ubuntu 或 Debian 上" ;;
         'Use a server with Ubuntu 24.04 or Debian 13.')
             pt="Use um servidor com Ubuntu 24.04 ou Debian 13."
             es="Usa un servidor con Ubuntu 24.04 o Debian 13."
-            fr="Utilisez un serveur sous Ubuntu 24.04 ou Debian 13." ;;
+            fr="Utilisez un serveur sous Ubuntu 24.04 ou Debian 13."
+            zh="请使用装有 Ubuntu 24.04 或 Debian 13 的服务器。" ;;
         'you need to be root')
             pt="é preciso ser root"
             es="hay que ser root"
-            fr="il faut être root" ;;
+            fr="il faut être root"
+            zh="需要以 root 身份运行" ;;
         'Run it with sudo: %s')
             pt="Rode com sudo: %s"
             es="Ejecútalo con sudo: %s"
-            fr="Lancez-le avec sudo : %s" ;;
+            fr="Lancez-le avec sudo : %s"
+            zh="请用 sudo 运行：%s" ;;
         'curl is not installed')
             pt="o curl não está instalado"
             es="curl no está instalado"
-            fr="curl n'est pas installé" ;;
+            fr="curl n'est pas installé"
+            zh="未安装 curl" ;;
         'Install it with: %s')
             pt="Instale-o com: %s"
             es="Instálalo con: %s"
-            fr="Installez-le avec : %s" ;;
+            fr="Installez-le avec : %s"
+            zh="用以下命令安装：%s" ;;
         'Downloading ugleproxy...')
             pt="Baixando o ugleproxy..."
             es="Descargando ugleproxy..."
-            fr="Téléchargement d'ugleproxy..." ;;
+            fr="Téléchargement d'ugleproxy..."
+            zh="正在下载 ugleproxy..." ;;
         'the project download failed')
             pt="o download do projeto falhou"
             es="la descarga del proyecto falló"
-            fr="le téléchargement du projet a échoué" ;;
+            fr="le téléchargement du projet a échoué"
+            zh="项目下载失败" ;;
         'Check the connection and whether the repository %s is reachable. Then run the command again.')
             pt="Confira a conexão e se o repositório %s está acessível. Depois, rode o comando de novo."
             es="Revisa la conexión y si el repositorio %s está accesible. Después, ejecuta el comando de nuevo."
-            fr="Vérifiez la connexion et que le dépôt %s est accessible. Ensuite, relancez la commande." ;;
+            fr="Vérifiez la connexion et que le dépôt %s est accessible. Ensuite, relancez la commande."
+            zh="请检查网络连接以及仓库 %s 是否可访问。然后重新运行该命令。" ;;
     esac
 }
 

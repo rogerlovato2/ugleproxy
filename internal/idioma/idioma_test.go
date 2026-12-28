@@ -42,7 +42,7 @@ func montar(s string) string {
 
 func TestDicionariosIguais(t *testing.T) {
 	en := ler(t, "en")
-	for _, nome := range []string{"en", "es", "fr"} {
+	for _, nome := range []string{"en", "es", "fr", "zh"} {
 		t.Setenv("IDIOMA", nome)
 		frases := ler(t, nome)
 		if len(frases) != len(en) {
@@ -146,7 +146,7 @@ func (d *dicionario) cobre(texto string) (string, bool) {
 		return texto, true
 	}
 	if f, ok := d.frases[normal(texto)]; ok {
-		return comoVeio(texto, f[0], f[1]), true
+		return comoVeio(texto, f[0], f[1], d.ponto), true
 	}
 	if antes, tem := strings.CutSuffix(texto, " [%s]"); tem {
 		antes, ok := d.cobre(antes)

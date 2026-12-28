@@ -27,9 +27,10 @@ type padrao struct {
 type dicionario struct {
 	frases  map[string][2]string // a chave como está no arquivo e a tradução
 	padroes []padrao
+	ponto   string // o do fim da frase
 }
 
-var dicionarios = map[string]func() *dicionario{"en": abrir("en"), "es": abrir("es"), "fr": abrir("fr")}
+var dicionarios = map[string]func() *dicionario{"en": abrir("en"), "es": abrir("es"), "fr": abrir("fr"), "zh": abrir("zh")}
 
 // atual é nil em português, que também vale sem IDIOMA ou com um valor desconhecido.
 func atual() *dicionario {
@@ -49,7 +50,10 @@ func abrir(nome string) func() *dicionario {
 		if err != nil {
 			panic(err) // só com o arquivo errado no programa
 		}
-		d := &dicionario{frases: map[string][2]string{}}
+		d := &dicionario{frases: map[string][2]string{}, ponto: "."}
+		if nome == "zh" {
+			d.ponto = "。"
+		}
 		for pt, traduz := range frases {
 			d.frases[normal(pt)] = [2]string{pt, traduz}
 			if fixo := strings.ReplaceAll(pt, "%s", ""); fixo != pt {
@@ -90,12 +94,12 @@ func expressao(pt string) *regexp.Regexp {
 }
 
 // comoVeio devolve a maiúscula e o ponto que o texto tinha e a chave não.
-func comoVeio(texto, chave, traduz string) string {
+func comoVeio(texto, chave, traduz, ponto string) string {
 	if comecar(texto, unicode.ToUpper) == texto && comecar(chave, unicode.ToUpper) != chave {
 		traduz = comecar(traduz, unicode.ToUpper)
 	}
-	if strings.HasSuffix(texto, ".") && !strings.HasSuffix(traduz, ".") {
-		traduz += "."
+	if strings.HasSuffix(texto, ".") && !strings.HasSuffix(traduz, ".") && !strings.HasSuffix(traduz, "。") {
+		traduz += ponto
 	}
 	return traduz
 }
@@ -127,7 +131,7 @@ func (d *dicionario) traduzir(texto string, prontas map[string]string) string {
 
 func (d *dicionario) achar(texto string, prontas map[string]string) string {
 	if f, ok := d.frases[normal(texto)]; ok {
-		return comoVeio(texto, f[0], f[1])
+		return comoVeio(texto, f[0], f[1], d.ponto)
 	}
 	for _, p := range d.padroes {
 		partes := p.exp.FindStringSubmatch(texto)
@@ -144,7 +148,7 @@ func (d *dicionario) achar(texto string, prontas map[string]string) string {
 		if p.soJunta && !mudou {
 			continue // é de fora: nem a pontuação muda
 		}
-		return comoVeio(texto, p.chave, pronto)
+		return comoVeio(texto, p.chave, pronto, d.ponto)
 	}
 	return texto
 }

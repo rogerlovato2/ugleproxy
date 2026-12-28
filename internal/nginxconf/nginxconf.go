@@ -54,6 +54,7 @@ func Gerar(sites []Site, o Opcoes) []byte {
 			{"pt", "pt-BR", "Site em pausa", "Este site está em pausa. Volte mais tarde."},
 			{"es", "es", "Sitio en pausa", "Este sitio está en pausa. Vuelve más tarde."},
 			{"fr", "fr", "Site en pause", "Ce site est en pause. Revenez plus tard."},
+			{"zh", "zh-CN", "站点已暂停", "本站点已暂停，请稍后再来。"},
 		} {
 			fmt.Fprintf(&b, "    \"~*^%s([-,;]|$)\" \"%s\";\n", p[0], paginaDaPausa(p[1], p[2], p[3]))
 		}

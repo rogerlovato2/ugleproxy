@@ -5,7 +5,7 @@ import type { Avancadas, Mudanca, Papel, Visita } from "./api";
 import { lerCodigo, lerConvite } from "./codigo";
 import { faixaDoSite, fluxoHorizontal, fluxoVertical, larguras, principais } from "./fluxo";
 import { definirIdioma, doServidor, t } from "./i18n";
-import { atende, bandeira, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, porcento, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
+import { atende, bandeira, contar, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, porcento, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
 import { caminhoDoArco, DURACAO, DURACAO_NOME, forcaDoNome, lancar, maisProximo, MAX_ARCOS, type Origem, PONTOS, porNomes, projetor, trecho, type Vetor, vetor } from "./globo";
 import { mudancas, novaSenha, pedidoDe, type Rascunho, rascunhoDe, reaplicar, resumir, secaoDoCampo } from "./opcoes";
 import { fraseMudanca } from "./registro";
@@ -561,6 +561,17 @@ describe("t (i18n)", () => {
       const aninhado = "a: b [".repeat(40) + "x" + "]".repeat(40); // sem a memória, não termina
       expect(doServidor(aninhado)).toBe(aninhado);
       expect(doServidor("write tcp: use of closed network connection")).toBe("write tcp: use of closed network connection");
+    } finally {
+      definirIdioma("pt");
+    }
+  });
+
+  test("chinês: ponto próprio e sem plural", () => {
+    definirIdioma("zh");
+    try {
+      expect(frase("Você ainda não saiu")).toMatch(/[^.。]。$/);
+      expect(frase("未知。")).toBe("未知。");
+      expect(contar(1, "um", "varios")).toBe("1 varios");
     } finally {
       definirIdioma("pt");
     }

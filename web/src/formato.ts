@@ -1,18 +1,18 @@
 import type { Visita } from "./api";
-import { doServidor, idiomaAtual, LOCALE, t } from "./i18n";
+import { comPonto, doServidor, idiomaAtual, LOCALE, t } from "./i18n";
 
 const loc = () => LOCALE[idiomaAtual()];
 
 export const numero = (n: number) => n.toLocaleString(loc());
 
-export const contar = (n: number, um: string, varios: string) => `${numero(n)} ${n === 1 || (n === 0 && idiomaAtual() === "fr") ? um : varios}`;
+/** Em francês o zero é singular. O chinês não tem plural: vale a segunda forma. */
+export const contar = (n: number, um: string, varios: string) => `${numero(n)} ${(n === 1 && idiomaAtual() !== "zh") || (n === 0 && idiomaAtual() === "fr") ? um : varios}`;
 
 /** Também traduz: é por aqui que passa todo texto do servidor. */
 export function frase(texto: string): string {
   const s = doServidor(texto);
   if (!s) return "";
-  const inicio = s.charAt(0).toUpperCase() + s.slice(1);
-  return /[.!?]$/.test(inicio) ? inicio : inicio + ".";
+  return comPonto(s.charAt(0).toUpperCase() + s.slice(1));
 }
 
 /** Caractere de controle ou que muda a ordem do texto aparece como código: quem visita escolhe o caminho. */

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import en from "./en";
 import es from "./es";
 import fr from "./fr";
+import zh from "./zh";
 
 const fontes = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.ts"], { query: "?raw", import: "default", eager: true });
 
@@ -23,7 +24,7 @@ function chaves(arquivo: string, codigo: string): string[] {
 const usadas = new Set(Object.entries(fontes).flatMap(([arquivo, codigo]) => chaves(arquivo, codigo)));
 const lacunas = (s: string) => s.split("%s").length;
 
-test.each(Object.entries({ en, es, fr }))("%s tem todos os textos do painel, com os mesmos %%s", (_, dic) => {
+test.each(Object.entries({ en, es, fr, zh }))("%s tem todos os textos do painel, com os mesmos %%s", (_, dic) => {
   expect(usadas.size).toBeGreaterThan(1000);
   expect([...usadas].filter((k) => !dic[k])).toEqual([]);
   expect(Object.keys(dic).filter((k) => lacunas(k) !== lacunas(dic[k]!))).toEqual([]);
