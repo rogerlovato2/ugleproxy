@@ -1,0 +1,251 @@
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { ErroApi, LIMITE_TOKEN, pedir, type SemRenovar, type Token } from "../api";
+import { contar, dataLonga, frase } from "../formato";
+import { useEnvio } from "../ganchos";
+import { Aviso, AvisoErro, Campo, campoDe } from "./basicos";
+import { Fechar, Fim, Janela } from "./Janela";
+
+const CABEM = 3;
+/** Os primeiros domínios, em uma linha. */
+export const resumir = (zonas: string[]) => zonas.slice(0, CABEM).join(", ") + (zonas.length > CABEM ? ` e mais ${zonas.length - CABEM}` : "");
+export const nomeDaConta = (t: Token) => t.nome || resumir(t.zonas) || "Sem domínio";
+
+/** Quantos domínios a conta atende, com a lista inteira a um toque. */
+export function Dominios({ zonas }: { zonas: string[] }) {
+  const texto = `${contar(zonas.length, "domínio", "domínios")}: ${zonas.slice(0, CABEM).join(", ")}`;
+  if (zonas.length <= CABEM) return zonas.length > 0 && <small><bdi>{texto}</bdi></small>;
+  return (
+    <details className="dominios">
+      <summary><bdi>{texto}</bdi> <b>e mais {zonas.length - CABEM}</b></summary>
+      <ul className="lista-curta" tabIndex={0} aria-label="Domínios">{zonas.map((z) => <li key={z}><bdi>{z}</bdi></li>)}</ul>
+    </details>
+  );
+}
+
+/** O token e a chave privada não são a senha de ninguém: pede ao navegador e aos cofres de senhas para não guardar nem preencher. */
+export const SEM_COFRE = { "data-1p-ignore": "true", "data-lpignore": "true", "data-bwignore": "true", "data-form-type": "other" };
+
+const CampoNome = (resto: { defaultValue: string; erro: string; readOnly: boolean; onChange: () => void }) => (
+  <Campo rotulo="Nome" name="nome" maxLength={60} autoComplete="off" autoCapitalize="sentences" placeholder="Todos os domínios" {...SEM_COFRE}
+    dica="Opcional, só para você reconhecer a conta. Sem nome, aparecem os domínios." {...resto} />
+);
+
+/** Campo do token da Cloudflare. O token sai do campo assim que é enviado e nunca entra no estado do React. */
+export function FormToken({ enviar, botao, esperando, voltar, nome, children }: {
+  /** nome só vem preenchido quando o campo existe. */
+  enviar: (token: string, nome: string) => Promise<void>;
+  botao: string;
+  esperando: string;
+  voltar?: ReactNode;
+  /** Pergunta também o nome da conta, a partir deste. */
+  nome?: string;
+  children?: ReactNode;
+}) {
+  const campo = useRef<HTMLFormElement>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [falta, setFalta] = useState("");
+  const [nomeRuim, setNomeRuim] = useState("");
+  const [erro, setErro] = useState<ErroApi | null>(null);
+  // O guia aberto empurra o erro para fora da tela.
+  const recusa = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (erro) recusa.current!.scrollIntoView({ block: "nearest" }); }, [erro]);
+
+  const mandar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (ocupado) return;
+    const input = campo.current!.elements.namedItem("token") as HTMLInputElement;
+    const campoNome = nome === undefined ? null : campoDe(campo.current!, "nome");
+    const token = input.value.trim();
+    setErro(null);
+    setFalta(token ? "" : "Cole o token para continuar.");
+    setNomeRuim("");
+    if (!token) return input.focus();
+    input.value = "";
+    setOcupado(true);
+    try {
+      await enviar(token, campoNome?.value.trim() ?? "");
+    } catch (e) {
+      const { causa, mais } = e as ErroApi;
+      const doNome = campoNome && mais.campo === "nome";
+      if (doNome) setNomeRuim(`${frase(causa.erro)} ${frase(causa.acao)}`);
+      else setErro(e as ErroApi);
+      (doNome ? campoNome : input).focus();
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <form ref={campo} onSubmit={mandar} noValidate>
+      {nome !== undefined && <CampoNome defaultValue={nome} erro={nomeRuim} readOnly={ocupado} onChange={() => setNomeRuim("")} />}
+      <Campo rotulo="Token da Cloudflare" name="token" type="password" autoComplete="one-time-code" placeholder="Cole o token aqui" erro={falta} {...SEM_COFRE}
+        dica="Fica criptografado neste servidor e nunca mais aparece na tela." readOnly={ocupado} />
+      <ComoCriar />
+      <div ref={recusa}><AvisoErro erro={erro} /></div>
+      {children}
+      <div className="rodape">
+        {voltar}
+        <button className="botao forte" aria-disabled={ocupado}>{ocupado ? esperando : botao}</button>
+      </div>
+    </form>
+  );
+}
+
+const PaginaDeTokens = () => <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noreferrer">página de tokens da Cloudflare<span className="so-leitor"> (abre em outra aba)</span></a>;
+
+const ComoCriar = () => (
+  <details className="guia" open>
+    <summary>Como criar o token</summary>
+    <ol>
+      <li>Abra a <PaginaDeTokens /> e clique em <b>Criar token</b> (Create Token).</li>
+      <li>Use o modelo que edita o DNS de uma zona (Edit zone DNS).</li>
+      <li>Em Permissões, deixe só estas duas linhas: <b>Zona &gt; DNS &gt; Editar</b> (DNS &gt; Edit) e <b>Zona &gt; Zona &gt; Ler</b> (Zone &gt; Read). A segunda você adiciona.</li>
+      <li>Em Recursos da zona, escolha <b>Todas as zonas</b> (All zones) para um token só atender todos os seus domínios ou <b>Zona específica</b> (Specific zone) para limitar o token aos que você indicar.</li>
+      <li>Conclua e copie o token. A Cloudflare mostra o token uma vez só.</li>
+    </ol>
+  </details>
+);
+
+/** Guarda um token antes de precisar dele. Os domínios quem diz é a Cloudflare. */
+export function ConectarConta({ fechar }: { fechar: () => void }) {
+  const [conta, setConta] = useState<Token | null>(null);
+  if (conta) {
+    return (
+      <Janela key="conectada" titulo="Conta conectada" fechar={fechar}>
+        <Aviso tipo="ok"><b><bdi>{nomeDaConta(conta)}</bdi></b> atende {contar(conta.zonas.length, "domínio", "domínios")}.</Aviso>
+        <Dominios zonas={conta.zonas} />
+        <p className="dica">{conta.zonas.length > 1
+          ? <>O painel testou a edição do DNS só em <bdi>{conta.zonas[0]}</bdi>. Nos outros, ela é testada quando um certificado for pedido.</>
+          : "O painel testou a leitura do domínio e a edição do DNS."}</p>
+        <div className="rodape"><Fechar>Fechar</Fechar></div>
+      </Janela>
+    );
+  }
+  return (
+    <Janela key="conectar" titulo="Conectar conta da Cloudflare" fechar={fechar}>
+      <p className="abertura">Com o token, o painel acha os seus domínios e emite e renova os certificados deles.</p>
+      <FormToken nome="" botao="Conectar" esperando="Conferindo o token" voltar={<Fechar />}
+        enviar={async (token, nome) => setConta(await pedir<Token>("POST", "/api/tokens", { token, nome }, LIMITE_TOKEN))} />
+    </Janela>
+  );
+}
+
+/** Muda só o nome, sem pedir o token. */
+export function RenomearConta({ conta, fechar }: { conta: Token; fechar: () => void }) {
+  const form = useRef<HTMLFormElement>(null);
+  const { ocupado, erro, enviar } = useEnvio();
+  const [ruim, setRuim] = useState("");
+  const salvar = (e: FormEvent) => {
+    e.preventDefault();
+    const campo = campoDe(form.current!, "nome");
+    setRuim("");
+    void enviar(async () => {
+      try {
+        await pedir("PUT", `/api/tokens/${conta.id}`, { nome: campo.value.trim() });
+        return true;
+      } catch (e) {
+        const { causa, mais } = e as ErroApi;
+        if (mais.campo !== "nome") throw e;
+        setRuim(`${frase(causa.erro)} ${frase(causa.acao)}`);
+        campo.focus();
+        return false;
+      }
+    }, (salvou) => salvou && fechar());
+  };
+  return (
+    <Janela titulo={<>Renomear <bdi>{nomeDaConta(conta)}</bdi></>} fechar={fechar}>
+      <form ref={form} onSubmit={salvar} noValidate>
+        <CampoNome defaultValue={conta.nome} erro={ruim} readOnly={ocupado} onChange={() => setRuim("")} />
+        <Fim erro={erro}><Fechar /><button className="botao forte" aria-disabled={ocupado}>{ocupado ? "Salvando" : "Salvar"}</button></Fim>
+      </form>
+    </Janela>
+  );
+}
+
+/** Apaga o token do painel. Se algum certificado depende só dele, mostra quais e pergunta de novo. */
+export function ApagarConta({ conta, fechar, feito }: { conta: Token; fechar: () => void; feito: () => void }) {
+  const [aviso, setAviso] = useState<SemRenovar | null>(null);
+  const { ocupado, erro, enviar } = useEnvio();
+  const apagar = () => enviar(async () => {
+    try {
+      await pedir("DELETE", `/api/tokens/${conta.id}${aviso ? `?confirmar=${aviso.confirmar}` : ""}`, undefined, LIMITE_TOKEN);
+    } catch (e) {
+      const { status, mais } = e as ErroApi;
+      if (status === 428) return mais as SemRenovar;
+      if (status !== 404) throw e; // 404: outra pessoa já apagou
+    }
+    return null;
+  }, (falta) => (falta ? setAviso(falta) : feito()));
+  const nome = <bdi>{nomeDaConta(conta)}</bdi>;
+  return (
+    // A chave leva o foco para o título quando a pergunta muda.
+    <Janela key={aviso?.confirmar ?? ""} titulo={aviso ? <>Apagar {nome} mesmo assim?</> : <>Apagar {nome}?</>} fechar={fechar} presa={ocupado}>
+      {aviso ? (
+        <>
+          <Aviso tipo="alerta">
+            <p><b>{aviso.certificados.length === 1 ? "Este certificado pode" : `Estes ${aviso.certificados.length} certificados podem`} parar de renovar.</b></p>
+            <p>Nenhuma outra conta salva provou que edita o DNS desses domínios. Os sites continuam no ar até o certificado de cada um vencer. Para voltar a renovar, conecte outro token do mesmo domínio.</p>
+          </Aviso>
+          <ul className="lista-curta" tabIndex={0} aria-label="Certificados que podem parar de renovar">
+            {aviso.certificados.map((c) => (
+              <li key={c.nomes.join()}>
+                <b><bdi>{c.nomes[0]}</bdi></b> {c.fim ? `vale até ${dataLonga(c.fim)}` : "ainda não foi emitido"}
+                <small>{c.sites.length ? <>Usado por <bdi>{c.sites.map((s) => s.endereco).join(", ")}</bdi></> : "Nenhum site usa"}</small>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <div className="abertura">
+          <p>O painel apaga o token guardado. Para usar esta conta de novo, você cola um token.</p>
+          {(conta.nome || conta.zonas.length > CABEM) && <Dominios zonas={conta.zonas} />}
+        </div>
+      )}
+      <p className="dica">Isso não apaga o token na Cloudflare: o Caddy e outros programas que usam o mesmo token continuam funcionando. Para ele deixar de valer em todo lugar, apague-o também na <PaginaDeTokens />.</p>
+      <p className="dica" role="status">{ocupado && !aviso && "Conferindo se outra conta salva pode renovar os certificados desta. Pode levar 1 minuto."}</p>
+      <Fim erro={erro}>
+        <Fechar ocupado={ocupado} />
+        <button type="button" className="botao perigo" aria-disabled={ocupado} onClick={apagar}>{ocupado ? "Apagando" : aviso ? "Apagar mesmo assim" : "Apagar"}</button>
+      </Fim>
+    </Janela>
+  );
+}
+
+type Trocar = { token_id: number; endereco: string; /** Com ela, dá para mudar também o nome. */ conta?: Token; fechar: () => void; /** Ver Janela. */ aoSair?: () => void; /** O site espera o token para ir ao ar. */ publicar?: () => void };
+
+/** Troca o token guardado que atende endereco. Sem um para trocar, guarda o novo. */
+export function TrocarToken({ token_id, endereco, conta, fechar, aoSair, publicar }: Trocar) {
+  const [trocado, setTrocado] = useState<Token | null>(null);
+  const [esperando, setEsperando] = useState(false);
+  const enviar = async (token: string, nome: string) => {
+    setEsperando(true);
+    try {
+      // Sem uma conta que atenda o domínio, não há token para trocar.
+      setTrocado(token_id
+        ? await pedir<Token>("PUT", `/api/tokens/${token_id}`, { token, ...(conta && { nome }) }, LIMITE_TOKEN)
+        : await pedir<Token>("POST", "/api/tokens", { token, endereco }, LIMITE_TOKEN));
+    } finally {
+      setEsperando(false);
+    }
+  };
+  if (trocado) {
+    return (
+      <Janela key="trocado" titulo={token_id ? "Token trocado" : "Conta conectada"} fechar={fechar} aoSair={aoSair}>
+        <Aviso tipo="ok">O token novo atende <b><bdi>{resumir(trocado.zonas)}</bdi></b>.{!publicar && " As renovações que falharam são tentadas de novo agora."}</Aviso>
+        <div className="rodape">
+          <Fechar>Fechar</Fechar>
+          {publicar && <button type="button" className="botao forte" onClick={publicar}>Publicar agora</button>}
+        </div>
+      </Janela>
+    );
+  }
+  return (
+    <Janela key="token" titulo={token_id ? <>Trocar o token de <bdi>{endereco}</bdi></> : "Conectar conta da Cloudflare"} fechar={fechar} aoSair={aoSair} presa={esperando}>
+      <p className="abertura">{token_id ? "O token novo precisa atender todos os sites que usam o antigo. Se não atender, nada muda." : <>Nenhuma conta guardada atende <b><bdi>{endereco}</bdi></b>. Cole um token que inclua esse domínio.</>}</p>
+      <FormToken nome={conta?.nome} enviar={enviar} botao={token_id ? "Trocar token" : "Conectar"} esperando="Conferindo o token" voltar={<Fechar ocupado={esperando} />}>
+        {/* Fechar agora esconderia se o token foi trocado ou não. */}
+        <div role="status">{esperando && <p className="dica">O pedido já foi feito e não dá para cancelar. O resultado aparece aqui, em geral em menos de um minuto.</p>}</div>
+      </FormToken>
+    </Janela>
+  );
+}

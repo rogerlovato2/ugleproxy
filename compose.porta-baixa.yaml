@@ -1,0 +1,4 @@
+# Somado ao compose.yaml por instalar.sh quando alguma porta fica abaixo de 1024.
+services:
+  proxy:
+    cap_add: [NET_BIND_SERVICE]

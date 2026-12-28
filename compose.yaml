@@ -1,0 +1,73 @@
+# Modelo usado por instalar.sh, que preenche as variáveis e grava o resultado em
+# /opt/ugleproxy/compose.yaml.
+name: ugleproxy
+
+x-comum: &comum
+  network_mode: host
+  restart: unless-stopped
+  # As imagens são construídas no servidor: uma que falte não pode vir da internet.
+  pull_policy: never
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  proxy:
+    <<: *comum
+    image: ${IMAGEM_PROXY:?rode instalar.sh}
+    environment:
+      PORTA_HTTP: ${PORTA_HTTP:?rode instalar.sh}
+      PORTA_HTTPS: ${PORTA_HTTPS:?rode instalar.sh}
+    # NET_BIND_SERVICE entra em compose.porta-baixa.yaml, só com porta abaixo de 1024.
+    cap_add: [CHOWN, SETGID, SETUID]
+    group_add: ["10001"]
+    mem_limit: 512m
+    pids_limit: 200
+    tmpfs: [/tmp, /run, /var/cache/nginx]
+    volumes: ["conf:/conf", "logs:/logs"]
+    healthcheck:
+      # 52 é a conexão fechada sem resposta, o que o nginx faz com endereço não cadastrado.
+      test: ["CMD-SHELL", "curl -s -m 3 http://127.0.0.1:$$PORTA_HTTP/; [ $$? = 52 ]"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  painel:
+    <<: *comum
+    image: ${IMAGEM_PAINEL:?rode instalar.sh}
+    # O proxy vem antes porque os volumes conf e logs nascem com o dono e o modo da imagem dele.
+    depends_on: [proxy]
+    user: "10001:10001"
+    environment:
+      PORTA_HTTP: ${PORTA_HTTP:?rode instalar.sh}
+      PORTA_HTTPS: ${PORTA_HTTPS:?rode instalar.sh}
+      PORTA_HTTPS_PUBLICA: ${PORTA_HTTPS_PUBLICA:?rode instalar.sh}
+      ACME_DIRETORIO: ${ACME_DIRETORIO:-}
+      # O fuso do servidor: a cópia diária do banco é às 3h daqui.
+      TZ: ${FUSO:?rode instalar.sh}
+    mem_limit: 512m
+    pids_limit: 100
+    tmpfs: [/tmp]
+    volumes: ["conf:/conf", "logs:/logs", "dados:/dados"]
+    secrets: [chave]
+    # Uma publicação em andamento pode levar mais de 1 minuto para terminar.
+    stop_grace_period: 75s
+    healthcheck:
+      test: ["CMD", "ugleproxy", "saude"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      start_interval: 1s
+
+volumes:
+  conf:
+  logs:
+  dados:
+
+secrets:
+  chave:
+    file: /opt/ugleproxy/segredos/chave
