@@ -1,18 +1,19 @@
 import type { Visita } from "./api";
-import { comPonto, doServidor, idiomaAtual, LOCALE, t } from "./i18n";
+import { comPonto, doServidor, type Idioma, idiomaAtual, LOCALE, t } from "./i18n";
 
 const loc = () => LOCALE[idiomaAtual()];
 
 export const numero = (n: number) => n.toLocaleString(loc());
 
-const RUSSO = new Intl.PluralRules("ru");
+const DOIS_PLURAIS: Partial<Record<Idioma, Intl.PluralRules>> = { ru: new Intl.PluralRules("ru"), pl: new Intl.PluralRules("pl") };
 
-/** Em francês o zero é singular e o chinês não tem plural. O russo tem dois, "de 2 a 4|de 5 em diante", conforme o fim do número. */
+/** Em francês o zero é singular e o chinês não tem plural. O russo e o polonês têm dois, "de 2 a 4|de 5 em diante", conforme o fim do número. */
 export function plural(n: number, um: string, varios: string): string {
   const idioma = idiomaAtual();
-  if (idioma === "ru") {
+  const regras = DOIS_PLURAIS[idioma];
+  if (regras) {
     const [poucos = "", muitos = poucos] = varios.split("|");
-    const forma = RUSSO.select(n);
+    const forma = regras.select(n);
     return forma === "one" ? um : forma === "few" ? poucos : muitos;
   }
   return (n === 1 && idioma !== "zh") || (n === 0 && idioma === "fr") ? um : varios;

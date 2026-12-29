@@ -3,7 +3,7 @@ import { ErroApi, LIMITE_TOKEN, pedir, type SemRenovar, type Token } from "../ap
 import { contar, dataLonga, frase } from "../formato";
 import { useEnvio } from "../ganchos";
 import { idiomaAtual, t } from "../i18n";
-import { Aviso, AvisoErro, Campo, campoDe } from "./basicos";
+import { Acao, Aviso, AvisoErro, Campo, campoDe } from "./basicos";
 import { Fechar, Fim, Janela } from "./Janela";
 
 const CABEM = 3;
@@ -157,7 +157,7 @@ export function RenomearConta({ conta, fechar }: { conta: Token; fechar: () => v
     }, (salvou) => salvou && fechar());
   };
   return (
-    <Janela titulo={<>{t("Renomear")} <bdi>{nomeDaConta(conta)}</bdi></>} fechar={fechar}>
+    <Janela titulo={<Acao verbo={t("Renomear")}><bdi>{nomeDaConta(conta)}</bdi></Acao>} fechar={fechar}>
       <form ref={form} onSubmit={salvar} noValidate>
         <CampoNome defaultValue={conta.nome} erro={ruim} readOnly={ocupado} onChange={() => setRuim("")} />
         <Fim erro={erro}><Fechar /><button className="botao forte" aria-disabled={ocupado}>{ocupado ? t("Salvando") : t("Salvar")}</button></Fim>
@@ -183,7 +183,7 @@ export function ApagarConta({ conta, fechar, feito }: { conta: Token; fechar: ()
   const nome = <bdi>{nomeDaConta(conta)}</bdi>;
   return (
     // A chave leva o foco para o título quando a pergunta muda.
-    <Janela key={aviso?.confirmar ?? ""} titulo={aviso ? <>{t("Apagar")} {nome} {t("mesmo assim?")}</> : <>{t("Apagar")} {nome}?</>} fechar={fechar} presa={ocupado}>
+    <Janela key={aviso?.confirmar ?? ""} titulo={aviso ? <><Acao verbo={t("Apagar")}>{nome}</Acao> {t("mesmo assim?")}</> : <Acao verbo={t("Apagar")} pergunta>{nome}</Acao>} fechar={fechar} presa={ocupado}>
       {aviso ? (
         <>
           <Aviso tipo="alerta">

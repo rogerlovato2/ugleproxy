@@ -54,6 +54,10 @@ func Gerar(sites []Site, o Opcoes) []byte {
 			{"pt", "pt-BR", "Site em pausa", "Este site está em pausa. Volte mais tarde."},
 			{"es", "es", "Sitio en pausa", "Este sitio está en pausa. Vuelve más tarde."},
 			{"fr", "fr", "Site en pause", "Ce site est en pause. Revenez plus tard."},
+			{"de", "de", "Website pausiert", "Diese Website ist pausiert. Kommen Sie später wieder."},
+			{"nl", "nl", "Site gepauzeerd", "Deze site is gepauzeerd. Kom later terug."},
+			{"pl", "pl", "Witryna wstrzymana", "Ta witryna jest wstrzymana. Wróć później."},
+			{"el", "el", "Ιστότοπος σε παύση", "Αυτός ο ιστότοπος είναι σε παύση. Επιστρέψτε αργότερα."},
 			{"ru", "ru", "Сайт на паузе", "Этот сайт на паузе. Зайдите позже."},
 			{"zh", "zh-CN", "站点已暂停", "本站点已暂停，请稍后再来。"},
 		} {

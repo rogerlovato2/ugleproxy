@@ -374,13 +374,13 @@ func TestIdiomasTraduzemTodasAsMensagens(t *testing.T) {
 			t.Fatalf("%s: só achei %d mensagens", script, len(vistas))
 		}
 		for _, m := range vistas {
-			roteiro := "set -euo pipefail\neval \"$(sed -n '/^traduzir() {/,/^}/p' ../" + tabela + ")\"\npt= es= fr= ru= zh=\ntraduzir \"$1\"\nprintf '%s\\0' \"$pt\" \"$es\" \"$fr\" \"$ru\" \"$zh\""
+			roteiro := "set -euo pipefail\neval \"$(sed -n '/^traduzir() {/,/^}/p' ../" + tabela + ")\"\npt= es= fr= de= nl= pl= el= ru= zh=\ntraduzir \"$1\"\nprintf '%s\\0' \"$pt\" \"$es\" \"$fr\" \"$de\" \"$nl\" \"$pl\" \"$el\" \"$ru\" \"$zh\""
 			saida, err := exec.Command("bash", "-c", roteiro, "bash", m[1]).Output()
 			partes := strings.Split(string(saida), "\x00")
-			if err != nil || len(partes) != 6 {
+			if err != nil || len(partes) != 10 {
 				t.Fatalf("%s: %q: %v %q", script, m[1], err, saida)
 			}
-			for n, idioma := range []string{"pt", "es", "fr", "ru", "zh"} {
+			for n, idioma := range []string{"pt", "es", "fr", "de", "nl", "pl", "el", "ru", "zh"} {
 				if partes[n] == "" || strings.Count(partes[n], "%s") != strings.Count(m[1], "%s") || strings.Count(partes[n], "%") != strings.Count(partes[n], "%s") {
 					t.Errorf("%s, %s: %q virou %q", script, idioma, m[1], partes[n])
 				}
@@ -400,9 +400,10 @@ func TestIdiomaEscolhido(t *testing.T) {
 		"arquivo":              {[]string{"LANG=pt_BR.UTF-8"}, "PORTA_HTTP=80\nIDIOMA=es\n", "es", "pt"},
 		"sistema":              {[]string{"LANG=pt_BR.UTF-8"}, "PORTA_HTTP=80\n", "pt", "pt"},
 		"LC_ALL antes de LANG": {[]string{"LC_ALL=es_ES.UTF-8", "LANG=pt_BR.UTF-8"}, "", "es", "es"},
+		"alemão":               {[]string{"LANG=de_DE.UTF-8"}, "", "de", "de"},
 		"russo":                {[]string{"LANG=ru_RU.UTF-8"}, "", "ru", "ru"},
 		"chinês":               {[]string{"LANG=zh_CN.UTF-8"}, "", "zh", "zh"},
-		"sistema sem tradução": {[]string{"LANG=de_DE.UTF-8"}, "", "en", "en"},
+		"sistema sem tradução": {[]string{"LANG=it_IT.UTF-8"}, "", "en", "en"},
 		"variável hostil":      {[]string{"IDIOMA=pt$(id)%s;x", "LANG=pt_BR.UTF-8"}, "IDIOMA=es\n", "en", "en"},
 		"arquivo hostil":       {nil, "IDIOMA=$(id)\n", "en", "en"},
 	} {

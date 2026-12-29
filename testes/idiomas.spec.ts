@@ -11,7 +11,7 @@ const textos = (page: Page) => page.evaluate(() => [document.title, document.bod
 // Só de pedir, a API simulada entra no lugar da de verdade.
 test.beforeEach(({ api }) => void api);
 
-for (const [idioma, titulo] of Object.entries({ en: "Certificates", es: "Certificados", fr: "Certificats", ru: "Сертификаты", zh: "证书" })) {
+for (const [idioma, titulo] of Object.entries({ en: "Certificates", es: "Certificados", fr: "Certificats", de: "Zertifikate", nl: "Certificaten", pl: "Certyfikaty", el: "Πιστοποιητικά", ru: "Сертификаты", zh: "证书" })) {
   test(`${idioma}: todas as telas traduzidas e sem rolagem lateral`, async ({ page }, info) => {
     await page.addInitScript((x) => localStorage.setItem("idioma", x), idioma);
     for (const tela of TELAS) {
@@ -39,10 +39,18 @@ test("o seletor troca na hora e fica guardado", async ({ page }) => {
   await expect(page.locator("main h1")).toHaveText("Certificates");
 });
 
-test.describe("navegador em alemão", () => {
-  test.use({ locale: "de-DE" });
+test.describe("navegador em italiano", () => {
+  test.use({ locale: "it-IT" });
   test("abre em inglês", async ({ page }) => {
     await page.goto("/certificados");
     await expect(page.locator("main h1")).toHaveText("Certificates");
   });
 });
+
+for (const [idioma, pergunta] of [["pt", "Pausar hello.exemplo.com.br?"], ["de", "hello.exemplo.com.br anhalten?"], ["el", "Παύση hello.exemplo.com.br;"]] as const)
+  test(`${idioma}: a pergunta da janela segue a ordem do idioma`, async ({ page }) => {
+    await page.addInitScript((x) => localStorage.setItem("idioma", x), idioma);
+    await page.goto("/sites");
+    await page.locator("main button:has(svg)").nth(1).click();
+    await expect(page.getByRole("dialog").getByRole("heading").first()).toHaveText(pergunta);
+  });

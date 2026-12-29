@@ -1,7 +1,7 @@
 import { Fragment, type InputHTMLAttributes, type MouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, useEffect, useId, useRef, useState } from "react";
 import type { Causa, ErroApi } from "../api";
 import { bandeira, frase, horaMinuto } from "../formato";
-import { doServidor, t } from "../i18n";
+import { doServidor, idiomaAtual, t } from "../i18n";
 import { navegar } from "../rota";
 
 /** Título da tela. Recebe o foco quando a tela muda, para o leitor de tela anunciar. */
@@ -176,3 +176,12 @@ export function Copiar({ nome, valor }: { nome: string; valor: string }) {
  * roda ao sair dele mudaria a altura da tela, o botão fugiria do cursor e o clique se perderia.
  */
 export const Rodape = ({ children }: { children: ReactNode }) => <div className="rodape" onMouseDown={(e) => e.preventDefault()}>{children}</div>;
+
+/** Em grego a pergunta termina em ponto e vírgula. */
+export const interrogacao = () => (idiomaAtual() === "el" ? ";" : "?");
+
+/** O título de uma janela, como "Remover fulano?". Em alemão e holandês o verbo vai depois do nome. */
+export function Acao({ verbo, pergunta, children }: { verbo: string; pergunta?: boolean; children: ReactNode }) {
+  const fim = pergunta ? interrogacao() : "";
+  return ["de", "nl"].includes(idiomaAtual()) ? <>{children} {verbo.toLowerCase()}{fim}</> : <>{verbo} {children}{fim}</>;
+}

@@ -4,7 +4,7 @@ import { atende, contar, dataLonga, frase } from "../formato";
 import { useConferencia, useConsulta, useEnvio, useNaTela } from "../ganchos";
 import { t } from "../i18n";
 import { cobertura, Opcao } from "./AdicionarSite";
-import { Aviso, AvisoErro, Campo, campoDe, Rodape } from "./basicos";
+import { Acao, Aviso, AvisoErro, Campo, campoDe, Rodape } from "./basicos";
 import { ResultadoDestino } from "./Destino";
 import { Confirmar, Fechar, Janela } from "./Janela";
 import { NOMES } from "../opcoes";
@@ -21,7 +21,7 @@ export function EditarSite(props: Props) {
     case "opcoes": return <OpcoesAvancadas site={site} fechar={fechar} mudou={mudou} />;
     case "certificado": return <TrocarCertificado {...props} />;
     case "remover": return (
-      <Confirmar titulo={<>{t("Remover")} <bdi>{site.endereco}</bdi>?</>} botao={t("Remover site")} esperando={t("Removendo")} perigo fechar={fechar} fazer={() => pedir("DELETE", `/api/sites/${site.id}`)} depois={mudou}>
+      <Confirmar titulo={<Acao verbo={t("Remover")} pergunta><bdi>{site.endereco}</bdi></Acao>} botao={t("Remover site")} esperando={t("Removendo")} perigo fechar={fechar} fazer={() => pedir("DELETE", `/api/sites/${site.id}`)} depois={mudou}>
         {t("Quem abrir esse endereço não vai mais encontrar o site. O certificado dele é apagado, se nenhum outro site usar e se ele não foi cadastrado à mão.")} {site.destino.url && t("O que roda em %s não muda.", site.destino.url)}
         {site.opcoes.length > 0 && <Aviso tipo="alerta"><strong>{t("As opções avançadas dele se perdem: %s.", site.opcoes.map((o) => t(NOMES[o])).join(", "))}</strong> {t("Se for publicar de novo, ligue tudo antes, em Proteger antes de publicar.")}</Aviso>}
       </Confirmar>
@@ -59,7 +59,7 @@ function MudarDestino({ site, admin, fechar, mudou, verEtapas, abrir }: Props & 
   };
 
   return (
-    <Janela titulo={<>{t("Editar")} <bdi>{site.endereco}</bdi></>} fechar={fechar}>
+    <Janela titulo={<Acao verbo={t("Editar")}><bdi>{site.endereco}</bdi></Acao>} fechar={fechar}>
       {!admin && site.opcoes.length > 0 && <Aviso tipo="ok">{t("Este site tem opções avançadas ligadas: %s. Só um administrador vê e muda. Trocar o destino não mexe nelas.", site.opcoes.map((o) => t(NOMES[o])).join(", "))}</Aviso>}
       {!site.destino.url ? (
         <>

@@ -5,7 +5,7 @@ import type { Avancadas, Mudanca, Papel, Visita } from "./api";
 import { lerCodigo, lerConvite } from "./codigo";
 import { faixaDoSite, fluxoHorizontal, fluxoVertical, larguras, principais } from "./fluxo";
 import { definirIdioma, doServidor, t } from "./i18n";
-import { atende, bandeira, contar, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, plural, porcento, procedencia, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
+import { atende, bandeira, contar, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, plural, porcento, procedencia, horaMinuto, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
 import { caminhoDoArco, DURACAO, DURACAO_NOME, forcaDoNome, lancar, maisProximo, MAX_ARCOS, type Origem, PONTOS, porNomes, projetor, trecho, type Vetor, vetor } from "./globo";
 import { mudancas, novaSenha, pedidoDe, type Rascunho, rascunhoDe, reaplicar, resumir, secaoDoCampo } from "./opcoes";
 import { fraseMudanca } from "./registro";
@@ -562,6 +562,24 @@ describe("t (i18n)", () => {
       const aninhado = "a: b [".repeat(40) + "x" + "]".repeat(40); // sem a memória, não termina
       expect(doServidor(aninhado)).toBe(aninhado);
       expect(doServidor("write tcp: use of closed network connection")).toBe("write tcp: use of closed network connection");
+    } finally {
+      definirIdioma("pt");
+    }
+  });
+
+  test("polonês: 21 não é singular", () => {
+    definirIdioma("pl");
+    try {
+      expect([0, 1, 2, 5, 12, 21, 22, 25].map((n) => plural(n, "a", "b|c")).join("")).toBe("cabcccbc");
+    } finally {
+      definirIdioma("pt");
+    }
+  });
+
+  test("grego: hora de 24 horas", () => {
+    definirIdioma("el");
+    try {
+      expect(horaMinuto(new Date(2026, 11, 28, 17, 5))).toBe("17:05");
     } finally {
       definirIdioma("pt");
     }

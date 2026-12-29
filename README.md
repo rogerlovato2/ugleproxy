@@ -1,6 +1,6 @@
 # ugleproxy
 
-Publishes sites over HTTPS and shows their hits live in a web panel, in English, Portuguese, Spanish, French, Russian and Simplified Chinese. Every request that reaches a site is a hit. It runs two containers: `proxy`, with nginx, and `painel`, the panel. With the panel stopped, the sites stay up.
+Publishes sites over HTTPS and shows their hits live in a web panel, in English, Portuguese, Spanish, French, German, Dutch, Polish, Greek, Russian and Simplified Chinese. Every request that reaches a site is a hit. It runs two containers: `proxy`, with nginx, and `painel`, the panel. With the panel stopped, the sites stay up.
 
 ![ugleproxy dashboard in the light and dark themes, on a computer and on a phone](docs/images/panel.png)
 
@@ -30,7 +30,7 @@ The ports live in `/opt/ugleproxy/.env`. After changing them, run the installer 
 
 ## Language
 
-The panel follows the browser language and has a selector next to the theme. Any other language gets English. The installer and the terminal commands follow the server language. To choose one, use `pt`, `en`, `es`, `fr`, `ru` or `zh`:
+The panel follows the browser language and has a selector next to the theme. Any other language gets English. The installer and the terminal commands follow the server language. To choose one, use `pt`, `en`, `es`, `fr`, `de`, `nl`, `pl`, `el`, `ru` or `zh`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rogerlovato2/ugleproxy/main/setup.sh | IDIOMA=es bash

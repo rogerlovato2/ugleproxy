@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { type Causa, type ErroApi, pedir, type Resumo, type Site, type Sites as Dados } from "../api";
 import { Acompanhar } from "../componentes/Acompanhar";
-import { Aviso, AvisoErro, FalhaDeCarga, Icone, SemAtualizar, TextoCausa, Titulo } from "../componentes/basicos";
+import { Acao, Aviso, AvisoErro, FalhaDeCarga, Icone, SemAtualizar, TextoCausa, Titulo } from "../componentes/basicos";
 import { EditarSite } from "../componentes/EditarSite";
 import { Confirmar } from "../componentes/Janela";
 import { OpcoesAvancadas } from "../componentes/OpcoesAvancadas";
@@ -78,7 +78,7 @@ export function Sites({ admin, adicionar, vez }: { admin: boolean; adicionar: ()
       {site && aberto?.janela === "editar" && <EditarSite site={site} admin={admin} fechar={fechar} mudou={mudou} verEtapas={() => setAberto({ id: site.id, janela: "etapas" })} />}
       {site && aberto?.janela === "cloudflare" && <OpcoesAvancadas site={site} comeco="cloudflare" fechar={fechar} mudou={mudou} />}
       {site && aberto?.janela === "pausar" && (
-        <Confirmar titulo={<>{t("Pausar")} <bdi>{site.endereco}</bdi>?</>} botao={t("Pausar site")} esperando={t("Pausando")} fechar={fechar} fazer={() => pedir("POST", `/api/sites/${site.id}/pausar`)} depois={mudou}>
+        <Confirmar titulo={<Acao verbo={t("Pausar")} pergunta><bdi>{site.endereco}</bdi></Acao>} botao={t("Pausar site")} esperando={t("Pausando")} fechar={fechar} fazer={() => pedir("POST", `/api/sites/${site.id}/pausar`)} depois={mudou}>
           {t("Quem abrir o site vai ver um aviso de que ele está em pausa. As configurações ficam guardadas e o certificado continua sendo renovado. Uma conexão que já está aberta, como a de um chat ao vivo, segue até um dos lados fechar ou ficar 1 hora sem nenhum dado.")}
         </Confirmar>
       )}

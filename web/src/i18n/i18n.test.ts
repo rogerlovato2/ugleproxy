@@ -1,8 +1,12 @@
 import { parseSync } from "vite";
 import { expect, test } from "vitest";
+import de from "./de";
+import el from "./el";
 import en from "./en";
 import es from "./es";
 import fr from "./fr";
+import nl from "./nl";
+import pl from "./pl";
 import ru from "./ru";
 import zh from "./zh";
 
@@ -27,15 +31,17 @@ const contadas = new Set(Object.values(fontes).flatMap((codigo) =>
   [...codigo.matchAll(/\b(?:contar|plural)\([^"]*"[^"]*"\), t\("([^"]*)"\)/g)].map((m) => m[1]!)));
 const lacunas = (s: string) => s.split("%s").length;
 
-test.each(Object.entries({ en, es, fr, ru, zh }))("%s tem todos os textos do painel, com os mesmos %%s", (_, dic) => {
+test.each(Object.entries({ en, es, fr, de, nl, pl, el, ru, zh }))("%s tem todos os textos do painel, com os mesmos %%s", (_, dic) => {
   expect(usadas.size).toBeGreaterThan(1000);
   expect([...usadas].filter((k) => !dic[k])).toEqual([]);
   expect(Object.keys(dic).filter((k) => lacunas(k) !== lacunas(dic[k]!))).toEqual([]);
   expect(Object.keys(dic).sort()).toEqual(Object.keys(en).sort());
 });
 
-test("russo: as duas formas do plural só onde contar escolhe uma", () => {
-  expect(Object.keys(ru).filter((k) => ru[k]!.split("|").length > 1).sort()).toEqual([...contadas].sort());
+test("as duas formas do plural do russo e do polonês só onde contar escolhe uma", () => {
+  const comBarra = (dic: Record<string, string>) => Object.keys(dic).filter((k) => dic[k]!.includes("|")).sort();
+  for (const dic of [ru, pl]) expect(comBarra(dic)).toEqual([...contadas].sort());
+  for (const dic of [en, es, fr, de, nl, el, zh]) expect(comBarra(dic)).toEqual([]);
   // As mesmas chaves não aparecem soltas, onde a barra iria para a tela.
   const soltas = Object.values(fontes).flatMap((codigo) => [...codigo.matchAll(/t\("([^"]*)"\)/g)].map((m) => m[1]!));
   const noContador = Object.values(fontes).flatMap((codigo) => [...codigo.matchAll(/\b(?:contar|plural)\([^"]*"[^"]*"\), t\("([^"]*)"\)/g)].map((m) => m[1]!));

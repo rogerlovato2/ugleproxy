@@ -42,7 +42,7 @@ func montar(s string) string {
 
 func TestDicionariosIguais(t *testing.T) {
 	en := ler(t, "en")
-	for _, nome := range []string{"en", "es", "fr", "ru", "zh"} {
+	for _, nome := range []string{"en", "es", "fr", "de", "nl", "pl", "el", "ru", "zh"} {
 		t.Setenv("IDIOMA", nome)
 		frases := ler(t, nome)
 		if len(frases) != len(en) {

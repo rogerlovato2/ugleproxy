@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type Certificado, pedir, type Token } from "../api";
 import { Ampulheta } from "../componentes/Ampulheta";
-import { Aviso, AvisoErro, FalhaDeCarga, SemAtualizar, TextoCausa, Titulo } from "../componentes/basicos";
+import { Acao, Aviso, AvisoErro, FalhaDeCarga, SemAtualizar, TextoCausa, Titulo } from "../componentes/basicos";
 import { AdicionarCertificado, type Caminho, EnviarCertificado } from "../componentes/Certificado";
 import { Confirmar, Fechar, Fim, Janela } from "../componentes/Janela";
 import { ApagarConta, ConectarConta, Dominios, nomeDaConta, RenomearConta, TrocarToken } from "../componentes/Token";
@@ -121,7 +121,7 @@ function Detalhes({ c, vira, fechar, mudou, conectou }: { c: Certificado; vira: 
   if (modo === "enviar") return <EnviarCertificado trocar={c} fechar={() => setModo("")} feito={pediu} />;
   if (modo === "remover") {
     return (
-      <Confirmar titulo={<>{t("Remover")} <bdi>{c.nomes[0]}</bdi>?</>} botao={t("Remover")} esperando={t("Removendo")} perigo fechar={() => setModo("")} fazer={() => pedir("DELETE", `/api/certificados/${c.id}`)} depois={() => { fechar(); mudou(); }}>
+      <Confirmar titulo={<Acao verbo={t("Remover")} pergunta><bdi>{c.nomes[0]}</bdi></Acao>} botao={t("Remover")} esperando={t("Removendo")} perigo fechar={() => setModo("")} fazer={() => pedir("DELETE", `/api/certificados/${c.id}`)} depois={() => { fechar(); mudou(); }}>
         {t("Nenhum site usa este certificado.")} {proprio(c) ? t("O painel apaga também a chave dele. Para ter de volta, você envia os arquivos de novo.") : t("O painel para de renovar e apaga os arquivos dele. Para ter de volta, você pede outro.")}
       </Confirmar>
     );

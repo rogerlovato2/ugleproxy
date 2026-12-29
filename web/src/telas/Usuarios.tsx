@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { type Conta, type ConviteFeito, type ErroApi, type LinkConvite, type Mudanca, PAPEIS, type Papel, pedir, type Registros, type Site, type Sites } from "../api";
-import { Aviso, AvisoErro, BotaoCopiar, Campo, campoDe, FalhaDeCarga, Ir, Quebravel, Selecao, SemAtualizar, Titulo } from "../componentes/basicos";
+import { Acao, Aviso, AvisoErro, BotaoCopiar, Campo, campoDe, FalhaDeCarga, interrogacao, Ir, Quebravel, Selecao, SemAtualizar, Titulo } from "../componentes/basicos";
 import { Confirmar, Fechar, Fim, Janela } from "../componentes/Janela";
 import { OssosDeVisitas } from "../componentes/Visitas";
 import { contar, quando } from "../formato";
@@ -196,21 +196,21 @@ function Pessoa({ p, eu, ultimo, sites, convite, verConvite, fechar, mudou, pron
   const convitesDele = eu ? t("Os convites pendentes que você fez são cancelados.") : t("Os convites pendentes que a pessoa fez são cancelados.");
   if (modo === "situacao") {
     return (
-      <Confirmar titulo={<>{p.ativo ? t("Desativar") : t("Reativar")} {nome}?</>} botao={p.ativo ? t("Desativar") : t("Reativar")} esperando={t("Salvando")} perigo={p.ativo} fechar={voltar} fazer={() => gravar(!p.ativo, p.papel, p.sites)} depois={mudou}>
+      <Confirmar titulo={<Acao verbo={p.ativo ? t("Desativar") : t("Reativar")} pergunta>{nome}</Acao>} botao={p.ativo ? t("Desativar") : t("Reativar")} esperando={t("Salvando")} perigo={p.ativo} fechar={voltar} fazer={() => gravar(!p.ativo, p.papel, p.sites)} depois={mudou}>
         {eu ? t("Você sai do painel agora e só outro administrador pode reativar seu acesso. Os convites pendentes que você fez são cancelados. Os sites continuam no ar.") : p.ativo ? t("A pessoa sai do painel agora e não consegue entrar até ser reativada. Os convites pendentes que ela fez são cancelados. Os sites continuam no ar.") : t("A pessoa volta a entrar com a mesma senha, o mesmo papel e os mesmos sites.")}
       </Confirmar>
     );
   }
   if (modo === "redefinir") {
     return (
-      <Confirmar titulo={<>{t("Redefinir o acesso de")} {nome}?</>} botao={t("Redefinir acesso")} esperando={t("Redefinindo")} perigo presa fechar={voltar} fazer={() => pedir<LinkConvite>("POST", `/api/usuarios/${p.id}/redefinir`)} depois={pronto}>
+      <Confirmar titulo={<>{t("Redefinir o acesso de")} {nome}{interrogacao()}</>} botao={t("Redefinir acesso")} esperando={t("Redefinindo")} perigo presa fechar={voltar} fazer={() => pedir<LinkConvite>("POST", `/api/usuarios/${p.id}/redefinir`)} depois={pronto}>
         {t("Para quem perdeu a senha ou o celular. A pessoa sai do painel agora e só volta por um link novo, que você vai receber. Os convites pendentes que ela fez são cancelados. O papel e os sites não mudam.")}
       </Confirmar>
     );
   }
   if (modo === "remover") {
     return (
-      <Confirmar titulo={<>{t("Remover")} {nome}?</>} botao={t("Remover pessoa")} esperando={t("Removendo")} perigo fechar={voltar} fazer={() => pedir("DELETE", `/api/usuarios/${p.id}`)} depois={mudou}>
+      <Confirmar titulo={<Acao verbo={t("Remover")} pergunta>{nome}</Acao>} botao={t("Remover pessoa")} esperando={t("Removendo")} perigo fechar={voltar} fazer={() => pedir("DELETE", `/api/usuarios/${p.id}`)} depois={mudou}>
         {eu ? t("Você sai do painel agora e não consegue mais entrar.") : t("A pessoa sai do painel agora e não consegue mais entrar.")} {t("Não dá para desfazer: para voltar, só com outro convite.")}{p.papel === "administrador" && ` ${convitesDele}`} {t("Os sites continuam no ar.")}
       </Confirmar>
     );
@@ -243,7 +243,7 @@ function Pendente({ c, fechar, mudou, pronto }: { c: ConviteFeito; fechar: () =>
   const { ocupado, erro, enviar } = useEnvio();
   if (cancelando) {
     return (
-      <Confirmar titulo={<>{t("Cancelar o convite de")} <bdi>{c.nome}</bdi>?</>} botao={t("Cancelar convite")} esperando={t("Cancelando")} perigo fechar={() => setCancelando(false)} fazer={() => pedir("DELETE", `/api/convites/${c.id}`)} depois={mudou}>
+      <Confirmar titulo={<>{t("Cancelar o convite de")} <bdi>{c.nome}</bdi>{interrogacao()}</>} botao={t("Cancelar convite")} esperando={t("Cancelando")} perigo fechar={() => setCancelando(false)} fazer={() => pedir("DELETE", `/api/convites/${c.id}`)} depois={mudou}>
         {t("O link para de funcionar agora.")} {c.usuario_id ? t("A pessoa continua sem conseguir entrar até você redefinir o acesso dela de novo.") : t("Para chamar a pessoa depois, faça outro convite.")}
       </Confirmar>
     );
