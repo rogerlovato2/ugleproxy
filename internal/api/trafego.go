@@ -27,10 +27,10 @@ type trafegoVisto struct {
 
 func (p *painel) trafego(w http.ResponseWriter, r *http.Request) {
 	q, err := url.ParseQuery(r.URL.RawQuery)
-	f := dados.Filtro{Erro: q.Get("erro") == "1", Site: q.Get("site")}
+	f := dados.Filtro{Erro: q.Get("erro") == "1", SemRobos: q.Get("sem_robos") == "1", Site: q.Get("site")}
 	fora := q.Get("fora") == "1"
 	antes, ok := lerCursor(q.Get("antes"))
-	if err != nil || !ok || !f.Erro && q.Has("erro") || !fora && q.Has("fora") {
+	if err != nil || !ok || !f.Erro && q.Has("erro") || !f.SemRobos && q.Has("sem_robos") || !fora && q.Has("fora") {
 		foraDoFormato(w)
 		return
 	}

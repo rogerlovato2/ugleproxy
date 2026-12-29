@@ -48,7 +48,7 @@ func TestMigrarBancoDe33e4057(t *testing.T) {
 			t.Error(err)
 		}
 		// O último número não volta: o certificado 4 foi removido antes.
-		if v, seq := contar(t, d, `PRAGMA user_version`), contar(t, d, `SELECT seq FROM sqlite_sequence WHERE name = 'certificados'`); v != 15 || seq != 4 {
+		if v, seq := contar(t, d, `PRAGMA user_version`), contar(t, d, `SELECT seq FROM sqlite_sequence WHERE name = 'certificados'`); v != 16 || seq != 4 {
 			t.Errorf("versão %d, último número %d", v, seq)
 		}
 		if n := contar(t, d, `SELECT count(*) FROM pragma_foreign_key_check`); n != 0 {

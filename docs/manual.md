@@ -278,6 +278,8 @@ To develop outside the container, `ARQUIVO_LOCALIZACAO` tells the panel where th
 
 The country, state and city of each hit come from the DB-IP City Lite database, which is inside the panel image. The lookup is done on the server itself: no visitor IP leaves it. For each hit, the database stores only the country: the city and state are looked up in the DB-IP database when the hit appears on screen. For statistics, the count of hits per day, site, country and state is kept for 1 year, with no IP or city. Without the DB-IP database, the panel works and hits appear as Unknown.
 
+Each hit also shows where the visitor came from, whether it is a robot, and the browser and device. The log and the database store only the name of the site they came from, never the full address, and only the summary of the browser goes into the database. The proxy log keeps the full browser text until the panel reads it and deletes the file. All of it comes from what the visitor says, so it can be forged, and many apps do not say where the click came from. Hits on paused sites do not have this information.
+
 For the map, the panel counts visitors: each IP counts once a day on each site.
 
 - Only the count is kept for 1 year, by day, site, country, state and city, with no IP.

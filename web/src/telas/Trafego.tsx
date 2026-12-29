@@ -35,9 +35,10 @@ export function Trafego() {
       <div className="topo-tela">
         <div><Titulo aba={t("Tráfego")}>{t("Tráfego")}</Titulo><p className="fraco">{t("Os hits mais recentes, na hora em que chegam.")}</p></div>
         <div className="filtros" role="group" aria-label={t("Filtrar hits")}>
-          <button type="button" className="botao" aria-pressed={!filtro.erro && !filtro.fora} onClick={() => mudar({ erro: false, fora: false })}>{t("Todos")}</button>
+          <button type="button" className="botao" aria-pressed={!filtro.erro && !filtro.fora && !filtro.semRobos} onClick={() => mudar({ erro: false, fora: false, semRobos: false })}>{t("Todos")}</button>
           <button type="button" className="botao" aria-pressed={filtro.erro} onClick={() => mudar({ erro: !filtro.erro })}>{t("Com erro")}</button>
           <button type="button" className="botao" aria-pressed={filtro.fora} disabled={!resumo} aria-describedby={motivo} onClick={() => mudar({ fora: !filtro.fora })}>{pais === "BR" ? t("De fora do Brasil") : t("De outros países")}</button>
+          <button type="button" className="botao" aria-pressed={filtro.semRobos} onClick={() => mudar({ semRobos: !filtro.semRobos })}>{t("Sem robôs")}</button>
           <select className="botao" aria-label={t("Site")} disabled={!resumo} aria-describedby={motivo} value={filtro.site} onChange={(e) => mudar({ site: e.target.value })}>
             <option value="">{t("Todos os sites")}</option>
             {resumo?.sites.map((s) => <option key={s.site} value={s.site}>{visivel(s.site)}</option>)}
@@ -135,7 +136,7 @@ function Lista({ filtro, pais, vivas, receber, aoVivo, queda, parado, pausar, li
     scrollTo(0, 0);
     lista.current?.focus({ preventScroll: true });
   };
-  const filtrada = filtro.erro || filtro.fora || !!filtro.site;
+  const filtrada = filtro.erro || filtro.fora || filtro.semRobos || !!filtro.site;
   const visitas = pagina?.visitas ?? [];
   const quantas = contar(novas, t("hit novo"), t("hits novos"));
   return (

@@ -80,7 +80,7 @@ func TestTrafego(t *testing.T) {
 	conferir("")
 	b.como(1)
 
-	for _, ruim := range []string{"?erro=sim", "?fora=0", "?fora=true", "?antes=1", "?antes=a-b", "?antes=-1-2", "?antes=1-2-3", "?antes=0-0", "?antes=99999999999999999999-1", "?antes=1-", "?erro=1;fora=1", "?site=%zz"} {
+	for _, ruim := range []string{"?erro=sim", "?fora=0", "?sem_robos=0", "?fora=true", "?antes=1", "?antes=a-b", "?antes=-1-2", "?antes=1-2-3", "?antes=0-0", "?antes=99999999999999999999-1", "?antes=1-", "?erro=1;fora=1", "?site=%zz"} {
 		b.quero(b.pedir("GET", "/api/trafego"+ruim, ""), 400)
 	}
 
@@ -134,14 +134,14 @@ func TestPosicaoAoVivo(t *testing.T) {
 	b.esperar("visita gravada", func() bool { _, c := b.trafegoDe(""); return len(c) == 1 })
 	cliente, base := b.subir(true, nil)
 	l := b.assinar(cliente, base+"/api/visitas")
-	if _, corpo := l.proximo(); !strings.Contains(corpo, `"pais":"BR","cidade":"Cidade Um","estado":"Estado Um","posicao":null`) {
+	if _, corpo := l.proximo(); !strings.Contains(corpo, `"pais":"BR","cidade":"Cidade Um","estado":"Estado Um","origem":null,"robo":"","navegador":"","sistema":"","posicao":null`) {
 		t.Errorf("recentes: veio %s", corpo)
 	}
 	for _, c := range []struct{ ip, quero string }{
-		{"203.0.113.7", `"pais":"BR","cidade":"Cidade Um","estado":"Estado Um","posicao":{"lat":-24,"lon":-47}`},
-		{"192.168.0.7", `"pais":"local","cidade":"","estado":"","posicao":null`},
-		{"8.8.8.8", `"pais":"","cidade":"","estado":"","posicao":null`},
-		{"198.51.100.130", `"pais":"AR","cidade":"","estado":"","posicao":null`},
+		{"203.0.113.7", `"pais":"BR","cidade":"Cidade Um","estado":"Estado Um","origem":null,"robo":"","navegador":"","sistema":"","posicao":{"lat":-24,"lon":-47}`},
+		{"192.168.0.7", `"pais":"local","cidade":"","estado":"","origem":null,"robo":"","navegador":"","sistema":"","posicao":null`},
+		{"8.8.8.8", `"pais":"","cidade":"","estado":"","origem":null,"robo":"","navegador":"","sistema":"","posicao":null`},
+		{"198.51.100.130", `"pais":"AR","cidade":"","estado":"","origem":null,"robo":"","navegador":"","sistema":"","posicao":null`},
 	} {
 		b.visitarDe(c.ip, "app.exemplo.com", "/", 200)
 		if evento, corpo := l.proximo(); evento != "visita" || !strings.Contains(corpo, c.quero) {

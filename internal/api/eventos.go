@@ -143,18 +143,22 @@ func (p *painel) etapas(w http.ResponseWriter, r *http.Request) {
 }
 
 type visitaVista struct {
-	ID      int64     `json:"id"`
-	Hora    time.Time `json:"hora"`
-	Site    string    `json:"site"`
-	Metodo  string    `json:"metodo"`
-	Caminho string    `json:"caminho"`
-	IP      string    `json:"ip"`
-	Status  int       `json:"status"`
-	Ms      int       `json:"ms"`
-	Pausa   bool      `json:"pausa"`
-	Pais    string    `json:"pais"`
-	Cidade  string    `json:"cidade"`
-	Estado  string    `json:"estado"`
+	ID        int64     `json:"id"`
+	Hora      time.Time `json:"hora"`
+	Site      string    `json:"site"`
+	Metodo    string    `json:"metodo"`
+	Caminho   string    `json:"caminho"`
+	IP        string    `json:"ip"`
+	Status    int       `json:"status"`
+	Ms        int       `json:"ms"`
+	Pausa     bool      `json:"pausa"`
+	Pais      string    `json:"pais"`
+	Cidade    string    `json:"cidade"`
+	Estado    string    `json:"estado"`
+	Origem    *string   `json:"origem"`
+	Robo      string    `json:"robo"`
+	Navegador string    `json:"navegador"`
+	Sistema   string    `json:"sistema"`
 	// Posicao só vem nas visitas do canal ao vivo.
 	Posicao *localizacao.Posicao `json:"posicao"`
 }
@@ -252,7 +256,7 @@ func (p *painel) verVisita(v dados.Visita) visitaVista {
 			cidade, estado = l.Cidade, l.Estado
 		}
 	}
-	return visitaVista{v.ID, v.Hora, v.Site, v.Metodo, v.Caminho, v.IP, v.Status, v.Ms, v.Pausa, v.Pais, cidade, estado, v.Posicao}
+	return visitaVista{v.ID, v.Hora, v.Site, v.Metodo, v.Caminho, v.IP, v.Status, v.Ms, v.Pausa, v.Pais, cidade, estado, v.Origem, v.Robo, v.Navegador, v.Sistema, v.Posicao}
 }
 
 func (p *painel) verVisitas(visitas []dados.Visita) []visitaVista {

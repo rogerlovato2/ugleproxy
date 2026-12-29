@@ -128,6 +128,18 @@ export function situacaoVisita({ status, pausa }: Pick<Visita, "status" | "pausa
   return { texto: t("Atendido"), ruim: false };
 }
 
+/** De onde veio e com o quê. Vazia quando o painel não sabe, como nos hits de antes desta informação. */
+export function procedencia({ origem, robo, navegador, sistema, site }: Pick<Visita, "origem" | "robo" | "navegador" | "sistema" | "site">): string[] {
+  if (origem === null) return [];
+  const semWww = (s: string) => s.replace(/^www\./, "");
+  const partes: string[] = [];
+  if (robo) partes.push(robo === "?" ? t("Provável robô") : t("Robô do %s", robo));
+  // De uma página do próprio site não é novidade, e um robô quase nunca informa.
+  if (origem ? semWww(origem) !== semWww(site) : !robo) partes.push(origem ? t("Veio do %s", visivel(origem)) : t("Sem origem informada"));
+  if (navegador || sistema) partes.push(navegador && sistema ? t("%s no %s", navegador, sistema) : navegador || sistema);
+  return partes;
+}
+
 /** Só devolve um link https que aponta para o próprio endereço do site. */
 export function linkDoSite(url: string, endereco: string): string | null {
   const u = URL.parse(url);

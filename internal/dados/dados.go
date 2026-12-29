@@ -325,6 +325,11 @@ CREATE TABLE chaves_dia (
 	chave  BLOB NOT NULL, -- cifrada
 	marcas INTEGER NOT NULL -- quantas o dia tem
 ) STRICT;
+`, `
+ALTER TABLE visitas ADD COLUMN origem TEXT; -- só o site de onde veio, vazio sem informar. Nulo nas de antes desta coluna e nas da pausa
+ALTER TABLE visitas ADD COLUMN robo TEXT NOT NULL DEFAULT ''; -- de quem é o robô, '?' sem dizer, vazio em uma pessoa
+ALTER TABLE visitas ADD COLUMN navegador TEXT NOT NULL DEFAULT '';
+ALTER TABLE visitas ADD COLUMN sistema TEXT NOT NULL DEFAULT '';
 `}
 
 // segredoConferencia só existe para notar, ao abrir, que a chave do cofre é outra.

@@ -126,7 +126,7 @@ export type Andamento = { site_id: number; operacao: Operacao; situacao: "andame
 
 export type Posicao = { lat: number; lon: number };
 /** pais: duas letras, "local" ou vazio. cidade e estado: vazios quando não se sabe. */
-export type Visita = { id: number; hora: string; site: string; metodo: string; caminho: string; ip: string; status: number; ms: number; /** Quem respondeu foi a pausa do site. */ pausa: boolean; pais: string; cidade: string; estado: string; posicao: Posicao | null };
+export type Visita = { id: number; hora: string; site: string; metodo: string; caminho: string; ip: string; status: number; ms: number; /** Quem respondeu foi a pausa do site. */ pausa: boolean; pais: string; cidade: string; estado: string; /** De onde veio. Vazia: não informou. Nula: o painel não sabe. */ origem: string | null; /** De quem é o robô, "?" sem dizer, vazio em uma pessoa. */ robo: string; navegador: string; sistema: string; posicao: Posicao | null };
 export type Trafego = { estado: "ok" | "servidor_desconhecido"; visitas: Visita[]; proxima: string };
 
 /** Visitantes por lugar. nome: o código do país, o estado ou a cidade. fora: os que passaram do limite da lista. */

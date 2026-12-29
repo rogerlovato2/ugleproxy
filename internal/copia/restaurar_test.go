@@ -336,8 +336,8 @@ func TestRestaurarBancoDeEsquemaAntigo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Desfaz a versão 15, a dos visitantes, a 14, a da pausa, a 13, a dos totais por dia, a 12, a das opções dos sites, a 11 no nome das contas, a 9, a da lista de redes, a 8, a do país das visitas.
-	if _, err := velho.Exec(`ALTER TABLE tokens DROP COLUMN nome; DROP TABLE redes_painel; DROP TABLE paises_hora; DROP TABLE estados_dia; DROP TABLE visitantes_dia; DROP TABLE marcas_dia; DROP TABLE chaves_dia; ALTER TABLE visitas DROP COLUMN pais; ALTER TABLE visitas DROP COLUMN pausa; ALTER TABLE sites DROP COLUMN pausado; ALTER TABLE sites DROP COLUMN opcoes; ALTER TABLE sites DROP COLUMN cloudflare_em; PRAGMA user_version = 7`); err != nil {
+	// Desfaz a versão 16, a da origem das visitas, a 15, a dos visitantes, a 14, a da pausa, a 13, a dos totais por dia, a 12, a das opções dos sites, a 11 no nome das contas, a 9, a da lista de redes, a 8, a do país das visitas.
+	if _, err := velho.Exec(`ALTER TABLE tokens DROP COLUMN nome; DROP TABLE redes_painel; DROP TABLE paises_hora; DROP TABLE estados_dia; DROP TABLE visitantes_dia; DROP TABLE marcas_dia; DROP TABLE chaves_dia; ALTER TABLE visitas DROP COLUMN pais; ALTER TABLE visitas DROP COLUMN pausa; ALTER TABLE visitas DROP COLUMN origem; ALTER TABLE visitas DROP COLUMN robo; ALTER TABLE visitas DROP COLUMN navegador; ALTER TABLE visitas DROP COLUMN sistema; ALTER TABLE sites DROP COLUMN pausado; ALTER TABLE sites DROP COLUMN opcoes; ALTER TABLE sites DROP COLUMN cloudflare_em; PRAGMA user_version = 7`); err != nil {
 		t.Fatal(err)
 	}
 	velho.Close()

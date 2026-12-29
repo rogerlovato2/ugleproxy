@@ -31,9 +31,11 @@ type Visita struct {
 	Hora                      time.Time
 	Site, Metodo, Caminho, IP string
 	Status, Ms                int
-	Cloudflare                bool // chegou por uma conexão da Cloudflare: nunca é gravado
-	Pausa                     bool // quem respondeu foi a pausa do site, não o destino: não conta como erro
-	localizacao.Lugar              // com a visita, só o país é gravado. O estado e a cidade vão só para as contagens do dia
+	Cloudflare                bool    // chegou por uma conexão da Cloudflare: nunca é gravado
+	Pausa                     bool    // quem respondeu foi a pausa do site, não o destino: não conta como erro
+	Origem                    *string // só o site de onde veio, vazio sem informar. Nulo quando o log não diz
+	Robo, Navegador, Sistema  string  // Robo é "?" sem dizer de quem é e vazio em uma pessoa
+	localizacao.Lugar                 // com a visita, só o país é gravado. O estado e a cidade vão só para as contagens do dia
 }
 
 // Lote é o que saiu de um trecho do log, de De até Ate. O arquivo é reconhecido
@@ -259,7 +261,7 @@ func (d *DB) inserir(ctx context.Context, tx *sql.Tx, visitas []Visita) error {
 	if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(id), 0) FROM visitas`).Scan(&id); err != nil {
 		return err
 	}
-	ins, err := tx.PrepareContext(ctx, `INSERT INTO visitas (id, hora, site, metodo, caminho, status, ms, ip, pais, pausa) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	ins, err := tx.PrepareContext(ctx, `INSERT INTO visitas (id, hora, site, metodo, caminho, status, ms, ip, pais, pausa, origem, robo, navegador, sistema) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
@@ -278,7 +280,7 @@ func (d *DB) inserir(ctx context.Context, tx *sql.Tx, visitas []Visita) error {
 		if err != nil {
 			return err
 		}
-		if _, err := ins.ExecContext(ctx, id, v.Hora.UnixMilli(), v.Site, v.Metodo, v.Caminho, v.Status, v.Ms, ip, v.Pais, v.Pausa); err != nil {
+		if _, err := ins.ExecContext(ctx, id, v.Hora.UnixMilli(), v.Site, v.Metodo, v.Caminho, v.Status, v.Ms, ip, v.Pais, v.Pausa, v.Origem, v.Robo, v.Navegador, v.Sistema); err != nil {
 			return err
 		}
 	}
@@ -297,10 +299,11 @@ type Cursor struct{ Hora, ID int64 } // hora em milissegundos
 
 // Filtro zerado aceita todas as visitas.
 type Filtro struct {
-	Erro   bool // só com status 500 ou maior, sem os da pausa
-	Site   string
-	ForaDe string // código de um país: só as de outro país conhecido
-	Antes  Cursor
+	Erro     bool // só com status 500 ou maior, sem os da pausa
+	SemRobos bool
+	Site     string
+	ForaDe   string // código de um país: só as de outro país conhecido
+	Antes    Cursor
 }
 
 // UltimasVisitas devolve até n visitas que a pessoa pode ver, a mais recente primeiro.
@@ -309,11 +312,11 @@ func (d *DB) UltimasVisitas(ctx context.Context, u Usuario, f Filtro, n int) ([]
 		f.Antes.Hora = math.MaxInt64
 	}
 	// Só com "hora <=" solto o SQLite começa direto no cursor, pelo índice.
-	linhas, err := d.sql.QueryContext(ctx, `SELECT id, hora, site, metodo, caminho, status, ms, ip, pais, pausa FROM visitas
+	linhas, err := d.sql.QueryContext(ctx, `SELECT id, hora, site, metodo, caminho, status, ms, ip, pais, pausa, origem, robo, navegador, sistema FROM visitas
 		WHERE `+siteVisivel+` AND hora <= ?3 AND (hora < ?3 OR id < ?4)
-			AND (NOT ?5 OR status >= 500 AND NOT pausa) AND (?6 = '' OR site = ?6) AND (?7 = '' OR pais NOT IN ('', ?8, ?7))
-		ORDER BY hora DESC, id DESC LIMIT ?9`,
-		u.Papel, u.ID, f.Antes.Hora, f.Antes.ID, f.Erro, f.Site, f.ForaDe, localizacao.Local, n)
+			AND (NOT ?5 OR status >= 500 AND NOT pausa) AND (?6 = '' OR site = ?6) AND (?7 = '' OR pais NOT IN ('', ?8, ?7)) AND (NOT ?9 OR robo = '')
+		ORDER BY hora DESC, id DESC LIMIT ?10`,
+		u.Papel, u.ID, f.Antes.Hora, f.Antes.ID, f.Erro, f.Site, f.ForaDe, localizacao.Local, f.SemRobos, n)
 	if err != nil {
 		return nil, fmt.Errorf("ler as visitas: %w", err)
 	}
@@ -323,7 +326,7 @@ func (d *DB) UltimasVisitas(ctx context.Context, u Usuario, f Filtro, n int) ([]
 		var v Visita
 		var hora int64
 		var cifrado []byte
-		if err := linhas.Scan(&v.ID, &hora, &v.Site, &v.Metodo, &v.Caminho, &v.Status, &v.Ms, &cifrado, &v.Pais, &v.Pausa); err != nil {
+		if err := linhas.Scan(&v.ID, &hora, &v.Site, &v.Metodo, &v.Caminho, &v.Status, &v.Ms, &cifrado, &v.Pais, &v.Pausa, &v.Origem, &v.Robo, &v.Navegador, &v.Sistema); err != nil {
 			return nil, fmt.Errorf("ler as visitas: %w", err)
 		}
 		v.Hora = time.UnixMilli(hora).UTC()

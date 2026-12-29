@@ -64,7 +64,7 @@ func TestMigrarBancoDe760d145(t *testing.T) {
 	opcoes := site.Opcoes{Cloudflare: site.CloudflareExigir}
 	for vez := range 2 { // a segunda abertura prova que a migração não repete
 		d := abrir(t, caminho)
-		if v := contar(t, d, `PRAGMA user_version`); v != 15 {
+		if v := contar(t, d, `PRAGMA user_version`); v != 16 {
 			t.Fatalf("ficou na versão %d", v)
 		}
 		tokens, err := d.Tokens(ctx)

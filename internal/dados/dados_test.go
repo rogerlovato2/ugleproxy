@@ -68,7 +68,7 @@ func TestAbrirConfigura(t *testing.T) {
 	caminho := filepath.Join(t.TempDir(), "com espaço?mode=memory#x.db")
 	d := abrir(t, caminho)
 	for pragma, quero := range map[string]string{
-		"journal_mode": "wal", "foreign_keys": "1", "secure_delete": "1", "busy_timeout": "5000", "user_version": "15",
+		"journal_mode": "wal", "foreign_keys": "1", "secure_delete": "1", "busy_timeout": "5000", "user_version": "16",
 	} {
 		var veio string
 		if err := d.sql.QueryRow("PRAGMA " + pragma).Scan(&veio); err != nil || veio != quero {

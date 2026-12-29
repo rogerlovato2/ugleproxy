@@ -5,7 +5,7 @@ import type { Avancadas, Mudanca, Papel, Visita } from "./api";
 import { lerCodigo, lerConvite } from "./codigo";
 import { faixaDoSite, fluxoHorizontal, fluxoVertical, larguras, principais } from "./fluxo";
 import { definirIdioma, doServidor, t } from "./i18n";
-import { atende, bandeira, contar, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, plural, porcento, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
+import { atende, bandeira, contar, interpretarLembrado, cidadeEEstado, diasAte, frase, horasDoResumo, linkDoSite, nomePais, plural, porcento, procedencia, quando, renovaEm, situacaoVisita, tamanho, visivel } from "./formato";
 import { caminhoDoArco, DURACAO, DURACAO_NOME, forcaDoNome, lancar, maisProximo, MAX_ARCOS, type Origem, PONTOS, porNomes, projetor, trecho, type Vetor, vetor } from "./globo";
 import { mudancas, novaSenha, pedidoDe, type Rascunho, rascunhoDe, reaplicar, resumir, secaoDoCampo } from "./opcoes";
 import { fraseMudanca } from "./registro";
@@ -470,7 +470,7 @@ test("a mesma rede escrita de outro jeito é a mesma", () => {
 });
 
 describe("tráfego", () => {
-  const v = (id: number, mais: Partial<Visita> = {}): Visita => ({ id, hora: new Date(1_800_000_000_000 + id * 1000).toISOString(), site: "a.example", metodo: "GET", caminho: "/", ip: "203.0.113.7", status: 200, ms: 1, pausa: false, pais: "BR", cidade: "", estado: "", posicao: null, ...mais });
+  const v = (id: number, mais: Partial<Visita> = {}): Visita => ({ id, hora: new Date(1_800_000_000_000 + id * 1000).toISOString(), site: "a.example", metodo: "GET", caminho: "/", ip: "203.0.113.7", status: 200, ms: 1, pausa: false, pais: "BR", cidade: "", estado: "", origem: null, robo: "", navegador: "", sistema: "", posicao: null, ...mais });
 
   test("o filtro da tela é o mesmo do painel", () => {
     expect(passa(v(1), SEM_FILTRO, undefined)).toBe(true);
@@ -483,10 +483,11 @@ describe("tráfego", () => {
     expect(["BR", "PT", "local", ""].map((pais) => passa(v(1, { pais }), fora, "BR"))).toEqual([false, true, false, false]);
     expect(passa(v(1, { pais: "PT" }), fora, undefined)).toBe(false);
     expect(passa(v(1, { pais: "PT", status: 200 }), { ...fora, erro: true }, "BR")).toBe(false);
+    expect(["", "?", "Google"].map((robo) => passa(v(1, { robo }), { ...SEM_FILTRO, semRobos: true }, "BR"))).toEqual([true, false, false]);
   });
   test("o endereço leva só os filtros ligados e o cursor como veio", () => {
     expect(rotaTrafego(SEM_FILTRO)).toBe("/api/trafego");
-    expect(rotaTrafego({ erro: true, fora: true, site: "a.example" }, "1798-42")).toBe("/api/trafego?erro=1&fora=1&site=a.example&antes=1798-42");
+    expect(rotaTrafego({ erro: true, fora: true, semRobos: true, site: "a.example" }, "1798-42")).toBe("/api/trafego?erro=1&fora=1&sem_robos=1&site=a.example&antes=1798-42");
     expect(rotaTrafego({ ...SEM_FILTRO, site: "a&erro=1" })).toBe("/api/trafego?site=a%26erro%3D1");
   });
   test("as visitas ao vivo entram antes da página, sem repetir nem voltar no tempo", () => {
@@ -564,6 +565,15 @@ describe("t (i18n)", () => {
     } finally {
       definirIdioma("pt");
     }
+  });
+
+  test("procedência: de onde veio e com o quê", () => {
+    const de = (mais: object) => procedencia({ site: "a.example", origem: "", robo: "", navegador: "", sistema: "", ...mais }).join(" · ");
+    expect(de({ origem: null })).toBe("");
+    expect(de({ origem: "x.com", navegador: "Chrome", sistema: "iPhone" })).toBe("Veio do x.com · Chrome no iPhone");
+    expect(de({ sistema: "Linux" })).toBe("Sem origem informada · Linux");
+    expect(de({ origem: "www.a.example", navegador: "Safari" })).toBe("Safari");
+    expect([de({ robo: "Google" }), de({ robo: "?" }), de({ robo: "?", origem: "b.example" })]).toEqual(["Robô do Google", "Provável robô", "Provável robô · Veio do b.example"]);
   });
 
   test("russo: a palavra segue o fim do número", () => {

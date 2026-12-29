@@ -44,9 +44,9 @@ export const semNada = () => resumo({ geral: { estado: "vazio", problemas: [], e
 export const semVisitas = () => resumo({ total: 0, sem_erro: 0, horas: Array(24).fill(0), paises: [], sites: resumo().sites.map((s) => ({ ...s, total: 0 })) });
 
 export const visita = (id: number, caminho: string, mais: Partial<Visita> = {}): Visita => ({
-  id, hora: new Date(Date.now() - (50 - id) * 7000).toISOString(), site: "hello.exemplo.com.br", metodo: "GET", caminho, ip: "203.0.113.77", status: 200, ms: 18, pausa: false, pais: "BR", cidade: "", estado: "", posicao: null, ...mais,
+  id, hora: new Date(Date.now() - (50 - id) * 7000).toISOString(), site: "hello.exemplo.com.br", metodo: "GET", caminho, ip: "203.0.113.77", status: 200, ms: 18, pausa: false, pais: "BR", cidade: "", estado: "", origem: null, robo: "", navegador: "", sistema: "", posicao: null, ...mais,
 });
-export const visitas = () => [visita(46, "/", { cidade: "Curitiba", estado: "Paraná" }), visita(45, "/posts/primeiro", { site: "blog.exemplo.com.br", ms: 42, pais: "PT", cidade: "Lisbon", estado: "Lisbon" }), visita(44, "/favicon.ico", { status: 404, ms: 6 }), visita(43, "/fotos/praia.jpg", { site: "arquivos.exemplo.com.br", ip: "2001:db8::77", ms: 1077, pais: "US" }), visita(42, "/sobre", { site: "blog.exemplo.com.br", ip: "192.168.0.30", ms: 31, pais: "local" }), visita(41, "/api/status", { status: 502, ms: 9, pais: "" })];
+export const visitas = () => [visita(46, "/", { cidade: "Curitiba", estado: "Paraná", origem: "x.com", navegador: "Chrome", sistema: "iPhone" }), visita(45, "/posts/primeiro", { site: "blog.exemplo.com.br", ms: 42, pais: "PT", cidade: "Lisbon", estado: "Lisbon", origem: "", navegador: "Firefox", sistema: "Windows" }), visita(44, "/favicon.ico", { status: 404, ms: 6 }), visita(43, "/fotos/praia.jpg", { site: "arquivos.exemplo.com.br", ip: "2001:db8::77", ms: 1077, pais: "US", origem: "", robo: "Google" }), visita(42, "/sobre", { site: "blog.exemplo.com.br", ip: "192.168.0.30", ms: 31, pais: "local" }), visita(41, "/api/status", { status: 502, ms: 9, pais: "" })];
 /** Mais de uma página de tráfego, com erros e países misturados. */
 export const muitasVisitas = (quantas = 130) => Array.from({ length: quantas }, (_, i) => visita(quantas - i, `/pagina/${quantas - i}`, {
   hora: new Date(Date.now() - 60_000 - i * 5000).toISOString(), status: i % 10 === 3 ? 502 : 200, pais: ["BR", "BR", "PT", "US"][i % 4]!, site: i % 3 ? "hello.exemplo.com.br" : "blog.exemplo.com.br",
@@ -299,7 +299,7 @@ export class Api {
   private trafego(q: URLSearchParams) {
     const pais = this.resumo.servidor?.pais;
     if (q.has("fora") && !pais) return { estado: "servidor_desconhecido", visitas: [], proxima: "" };
-    const lista = this.visitas.filter((v) => (!q.has("erro") || (v.status >= 500 && !v.pausa)) && (!q.has("site") || v.site === q.get("site")) && (!q.has("fora") || !["", "local", pais].includes(v.pais)));
+    const lista = this.visitas.filter((v) => (!q.has("erro") || (v.status >= 500 && !v.pausa)) && (!q.has("sem_robos") || !v.robo) && (!q.has("site") || v.site === q.get("site")) && (!q.has("fora") || !["", "local", pais].includes(v.pais)));
     const de = q.has("antes") ? lista.findIndex((v) => `cursor-${v.id}` === q.get("antes")) + 1 : 0;
     const visitas = lista.slice(de, de + 50);
     return { estado: "ok", visitas, proxima: lista.length > de + 50 ? `cursor-${visitas.at(-1)!.id}` : "" };

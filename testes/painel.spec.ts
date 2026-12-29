@@ -958,6 +958,22 @@ test.describe("tráfego", () => {
   };
   const alturaDe = (page: Page, caminho: string) => linhas(page).filter({ hasText: caminho }).evaluate((e) => e.getBoundingClientRect().top);
 
+  test("a origem aparece embaixo do hit e o filtro tira os robôs, também ao vivo", async ({ page, api }) => {
+    await page.goto("/trafego");
+    await expect(linhas(page).filter({ hasText: "/posts/primeiro" }).locator(".veio")).toHaveText("Sem origem informada · Firefox no Windows");
+    await expect(linhas(page).first().locator(".veio")).toHaveText("Veio do x.com · Chrome no iPhone");
+    await expect(linhas(page).filter({ hasText: "/fotos/praia.jpg" }).locator(".veio")).toHaveText("Robô do Google");
+    await expect(linhas(page).filter({ hasText: "/sobre" }).locator(".veio")).toHaveCount(0);
+    await page.getByRole("button", { name: "Sem robôs" }).click();
+    await expect.poll(() => api.pedidos.findLast((p) => p.rota === "GET /api/trafego")!.busca).toBe("?sem_robos=1");
+    await expect(linhas(page).filter({ hasText: "/fotos/praia.jpg" })).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await api.emitir("/api/visitas", "visita", agora(201, "/robo", { origem: "", robo: "?" }));
+    await api.emitir("/api/visitas", "visita", agora(202, "/pessoa", { origem: "" }));
+    await expect(linhas(page).filter({ hasText: "/pessoa" })).toHaveCount(1);
+    await expect(linhas(page).filter({ hasText: "/robo" })).toHaveCount(0);
+  });
+
   test("filtros se somam e valem também para o que chega ao vivo", async ({ page, api }) => {
     await abrir(page, api);
     await page.getByRole("button", { name: "Com erro" }).click();

@@ -334,7 +334,7 @@ func TestMigrarParaVisitantes(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := abrir(t, caminho)
-	if v := contar(t, d, `PRAGMA user_version`); v != 15 {
+	if v := contar(t, d, `PRAGMA user_version`); v != 16 {
 		t.Errorf("ficou na versão %d", v)
 	}
 	querVisitantes(t, d)

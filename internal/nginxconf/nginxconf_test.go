@@ -222,7 +222,7 @@ func TestNginxConf(t *testing.T) {
 		"error_log stderr crit;",
 		"access_log /logs/acesso.json visita if=$registrar;",
 		"log_format visita escape=json",
-		`'{"t":$msec,"h":"$server_name","m":"$request_method","p":"$caminho","s":$status,"d":$request_time,"ip":"$remote_addr","c":$da_cloudflare}';`,
+		`'{"t":$msec,"h":"$server_name","m":"$request_method","p":"$caminho","s":$status,"d":$request_time,"ip":"$remote_addr","c":$da_cloudflare,"r":"$origem","u":"$agente"}';`,
 		`map "$remote_addr $realip_remote_addr" $da_cloudflare {`, "1 $http_cf_ipcountry;")
 	if n := strings.Count(conf, "set_real_ip_from "); n != 22 {
 		t.Errorf("queria as 22 faixas da Cloudflare, veio %d", n)

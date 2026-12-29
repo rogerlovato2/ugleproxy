@@ -74,7 +74,7 @@ func TestMigrarDaVersao1(t *testing.T) {
 	}
 
 	d := abrir(t, caminho)
-	if v := contar(t, d, `PRAGMA user_version`); v != 15 {
+	if v := contar(t, d, `PRAGMA user_version`); v != 16 {
 		t.Fatalf("ficou na versão %d", v)
 	}
 	if s, err := d.SegredoToken(t.Context(), 1); err != nil || s != "segredo-a" {
@@ -179,7 +179,7 @@ func TestLimiteDeVisitas(t *testing.T) {
 	d := novo(t)
 	base := agoraTeste.Add(-time.Hour).UnixMilli()
 	executar(t, d, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
-		INSERT INTO visitas SELECT i, ? + i, 'a.com', 'GET', '/', 200, 1, x'00', '', 0 FROM n`, MaxVisitas, base)
+		INSERT INTO visitas SELECT i, ? + i, 'a.com', 'GET', '/', 200, 1, x'00', '', 0, NULL, '', '', '' FROM n`, MaxVisitas, base)
 	// A atrasada chega por último mas é a mais antiga: sai ela, não a de menor id.
 	gravar(t, d, 1, visita(agoraTeste, "a.com", 200), visita(agoraTeste.Add(-2*time.Hour), "a.com", 200))
 	if n := contar(t, d, `SELECT count(*) FROM visitas`); n != MaxVisitas {
@@ -235,8 +235,8 @@ func TestLimparTrafego(t *testing.T) {
 	}
 	limite := agoraTeste.Add(-24 * time.Hour).UnixMilli()
 	executar(t, d, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i <= ?)
-		INSERT INTO visitas SELECT i, ? - i, 'a.com', 'GET', '/', 200, 1, x'00', '', 0 FROM n`, loteLimpeza, limite)
-	executar(t, d, `INSERT INTO visitas VALUES (99999, ?, 'a.com', 'GET', '/', 200, 1, x'00', '', 0)`, limite)
+		INSERT INTO visitas SELECT i, ? - i, 'a.com', 'GET', '/', 200, 1, x'00', '', 0, NULL, '', '', '' FROM n`, loteLimpeza, limite)
+	executar(t, d, `INSERT INTO visitas VALUES (99999, ?, 'a.com', 'GET', '/', 200, 1, x'00', '', 0, NULL, '', '', '')`, limite)
 	// Uma passada apaga só uma parte, para não parar o coletor.
 	for i, quero := range []struct {
 		mais   bool
@@ -616,9 +616,34 @@ func TestMigrarParaPausa(t *testing.T) {
 		if lista, err := d.UltimasVisitas(ctx, todos, Filtro{Erro: true}, 10); err != nil || len(lista) != 1 || lista[0].Status != 503 || lista[0].Pausa {
 			t.Errorf("veio %+v, %v", lista, err)
 		}
-		if v := contar(t, d, `PRAGMA user_version`); v != 15 {
+		if v := contar(t, d, `PRAGMA user_version`); v != 16 {
 			t.Errorf("ficou na versão %d", v)
 		}
 		d.Fechar()
+	}
+}
+
+func TestOrigemERobos(t *testing.T) {
+	d := novo(t)
+	origem, nenhuma := "x.com", ""
+	pessoa, robo, antiga := visita(agoraTeste, "a.com", 200), visita(agoraTeste, "a.com", 200), visita(agoraTeste, "a.com", 200)
+	pessoa.Origem, pessoa.Navegador, pessoa.Sistema = &origem, "Chrome", "iPhone"
+	robo.Origem, robo.Robo = &nenhuma, "Google"
+	gravar(t, d, 1, pessoa, robo, antiga)
+	lista, err := d.UltimasVisitas(t.Context(), todos, Filtro{}, 10)
+	if err != nil || len(lista) != 3 {
+		t.Fatalf("veio %+v, %v", lista, err)
+	}
+	if v := lista[2]; v.Origem == nil || *v.Origem != "x.com" || v.Robo != "" || v.Navegador != "Chrome" || v.Sistema != "iPhone" {
+		t.Errorf("a pessoa veio %+v", v)
+	}
+	if v := lista[1]; v.Origem == nil || *v.Origem != "" || v.Robo != "Google" {
+		t.Errorf("o robô veio %+v", v)
+	}
+	if v := lista[0]; v.Origem != nil {
+		t.Errorf("a antiga veio %+v", v)
+	}
+	if lista, err = d.UltimasVisitas(t.Context(), todos, Filtro{SemRobos: true}, 10); err != nil || len(lista) != 2 || lista[0].Robo+lista[1].Robo != "" {
+		t.Errorf("sem robôs veio %+v, %v", lista, err)
 	}
 }

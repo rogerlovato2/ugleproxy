@@ -853,9 +853,9 @@ func TestPaisDaVisita(t *testing.T) {
 		t.Errorf("veio %+v, %v, queria %v", r, err, quero)
 	}
 
-	// O banco só tem onde guardar o país e, nas contagens por dia, o estado e a cidade. Uma coluna nova aqui precisa ser pensada.
+	// O banco só tem onde guardar o país, o nome do site de origem, o resumo do navegador e, nas contagens por dia, o estado e a cidade. Uma coluna nova aqui precisa ser pensada.
 	for tabela, quero := range map[string]string{
-		"visitas": "id hora site metodo caminho status ms ip pais pausa", "paises_hora": "hora site pais total", "totais_hora": "hora site total sem_erro",
+		"visitas": "id hora site metodo caminho status ms ip pais pausa origem robo navegador sistema", "paises_hora": "hora site pais total", "totais_hora": "hora site total sem_erro",
 		"estados_dia": "dia site pais estado total", "visitantes_dia": "dia site pais estado cidade total", "marcas_dia": "dia marca", "chaves_dia": "dia chave marcas",
 	} {
 		var colunas string

@@ -28,6 +28,8 @@ func interpretar(linha []byte, agora time.Time, base *localizacao.Base) (Visita,
 		T, D        float64
 		H, M, P, IP string
 		S, C, Pausa int
+		R           *string // de onde veio: nulo em uma linha de antes deste campo
+		U           string
 	}
 	// O pacote json troca cada byte inválido por U+FFFD.
 	if json.Unmarshal(linha, &l) != nil {
@@ -52,10 +54,16 @@ func interpretar(linha []byte, agora time.Time, base *localizacao.Base) (Visita,
 	if err != nil || ip.Zone() != "" {
 		return Visita{}, false
 	}
-	return Visita{
+	v := Visita{
 		Hora: hora, Site: l.H, Metodo: l.M, Caminho: limparCaminho(l.P), IP: ip.Unmap().String(),
 		Status: l.S, Ms: int(min(math.Round(l.D*1000), math.MaxInt32)), Lugar: base.Achar(ip), Cloudflare: l.C == 1, Pausa: l.Pausa == 1,
-	}, true
+	}
+	if l.R != nil {
+		origem := lerOrigem(*l.R)
+		v.Origem = &origem
+		v.Robo, v.Navegador, v.Sistema = lerAgente(l.U)
+	}
+	return v, true
 }
 
 // limparCaminho corta a consulta, que pode ter segredos, e troca por U+FFFD o que

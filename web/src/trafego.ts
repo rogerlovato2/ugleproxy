@@ -1,12 +1,13 @@
 import type { Visita } from "./api";
 import { situacaoVisita } from "./formato";
 
-export type Filtro = { erro: boolean; fora: boolean; site: string };
-export const SEM_FILTRO: Filtro = { erro: false, fora: false, site: "" };
+export type Filtro = { erro: boolean; fora: boolean; semRobos: boolean; site: string };
+export const SEM_FILTRO: Filtro = { erro: false, fora: false, semRobos: false, site: "" };
 
 /** O mesmo filtro de GET /api/trafego, para as visitas que chegam ao vivo. */
 export function passa(v: Visita, f: Filtro, paisDoServidor: string | undefined): boolean {
   if (f.erro && !situacaoVisita(v).ruim) return false;
+  if (f.semRobos && v.robo) return false;
   if (f.site && v.site !== f.site) return false;
   return !f.fora || (!!paisDoServidor && !!v.pais && v.pais !== "local" && v.pais !== paisDoServidor);
 }
@@ -15,6 +16,7 @@ export function rotaTrafego(f: Filtro, antes = ""): string {
   const q = new URLSearchParams();
   if (f.erro) q.set("erro", "1");
   if (f.fora) q.set("fora", "1");
+  if (f.semRobos) q.set("sem_robos", "1");
   if (f.site) q.set("site", f.site);
   if (antes) q.set("antes", antes);
   return "/api/trafego" + (q.size ? `?${q}` : "");

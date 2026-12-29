@@ -1148,6 +1148,10 @@ Each request that reaches a site is a hit. In the API names it is called `visita
     "pais": "BR",
     "cidade": "Curitiba",
     "estado": "Paraná",
+    "origem": "x.com",
+    "robo": "",
+    "navegador": "Chrome",
+    "sistema": "iPhone",
     "posicao": null
   }
 ]
@@ -1169,6 +1173,10 @@ Each request that reaches a site is a hit. In the API names it is called `visita
   "pais": "BR",
   "cidade": "Curitiba",
   "estado": "Paraná",
+  "origem": "x.com",
+  "robo": "",
+  "navegador": "Chrome",
+  "sistema": "iPhone",
   "posicao": {"lat": -24, "lon": -47}
 }
 ```
@@ -1178,7 +1186,12 @@ Each request that reaches a site is a hit. In the API names it is called `visita
 | `pais` | ISO 3166 code of two upper case letters, such as `BR`. `local`: "Local network". Empty: "Unknown" |
 | `cidade` | Name in English, as in the database, without the neighborhood. The panel does not store it: it looks it up by IP on each response, also for old hits. Empty when unknown, always when `pais` is `local` or empty and when the current database gives another country for the IP. It is outside text: show it as text |
 | `estado` | State, province or region, with the same rules as `cidade`. In Brazil, "Federal District" comes as "Distrito Federal". It may have the same name as the city |
+| `origem` | Where the visitor came from, as their browser says: a known name, such as `Google` or `x.com`, or the address of the site, with no path. The same as `site` when they clicked inside the site itself. Empty when the browser does not say, which is not proof of direct access. `null` on hits from before this field and on paused sites: say nothing about them |
+| `robo` | Who the robot belongs to, such as `Google`. `?`: probably a robot, but it does not say whose. Empty: a person, or a hit with `origem` `null` |
+| `navegador`, `sistema` | Such as `Chrome` and `iPhone`. Each one may be empty. Always empty for robots. An iPad usually comes as `Mac` |
 | `posicao` | Latitude and longitude rounded to 1 degree, in whole numbers, for the arc on the globe. The panel does not store them. `null` in `recentes` and in `GET /api/trafego`, always when `pais` is `local` or empty and when the database does not have the position. Without it, do not draw the arc |
+
+`origem`, `robo`, `navegador` and `sistema` come from what the visitor says about themselves and can be forged: use them as statistics, never for security.
 
 At traffic peaks the live list may skip hits: the correct numbers are those of the summary. After reconnecting, `recentes` comes again: replace the list instead of adding to it. `id` starts again from 1 when the hit list becomes empty: an `id` smaller than earlier ones does not mean an old hit.
 
@@ -1198,7 +1211,7 @@ Response `200`: `{"zeradas": true}`. Open `GET /api/visitas` channels receive `r
 
 ### `GET /api/trafego`
 
-The hits of the last 24 hours for the sites the person can reach, newest first, 50 at a time. The panel keeps at most the 200 thousand most recent. Example with everything: `GET /api/trafego?erro=1&fora=1&site=app.exemplo.com.br&antes=1798293931482-42`.
+The hits of the last 24 hours for the sites the person can reach, newest first, 50 at a time. The panel keeps at most the 200 thousand most recent. Example with everything: `GET /api/trafego?erro=1&fora=1&sem_robos=1&site=app.exemplo.com.br&antes=1798293931482-42`.
 
 ```json
 {
@@ -1217,6 +1230,10 @@ The hits of the last 24 hours for the sites the person can reach, newest first, 
       "pais": "PT",
       "cidade": "Lisbon",
       "estado": "Lisbon",
+      "origem": "x.com",
+      "robo": "",
+      "navegador": "Chrome",
+      "sistema": "iPhone",
       "posicao": null
     }
   ],
